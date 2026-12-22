@@ -97,7 +97,7 @@
 <!-- machines -->
 <rect class="b" x="420" y="560" width="290" height="222" rx="8"/>
 <text class="t" x="436" y="584">cartesi-jsonrpc-machine</text>
-<text class="m" x="436" y="600">:6300 · emulator 0.21.0 · fork per block</text>
+<text class="m" x="436" y="600">:6300 · emulator 0.23.0 · fork per block</text>
 <rect class="b" x="436" y="612" width="258" height="156" rx="7"/>
 <text class="ts" x="448" y="632">Cartesi machine — RISC-V Linux</text>
 <rect class="chip-acc" x="448" y="642" width="234" height="80" rx="6"/>

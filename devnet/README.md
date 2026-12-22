@@ -20,7 +20,7 @@ docker compose up      # the stack
 ```
 
 Two prerequisites: docker, and [@cartesi/cli](https://github.com/cartesi/cli)
-2.0 alpha for that first command (`npm i -g @cartesi/cli@alpha`). The build is
+2.0 beta for that first command (`npm i -g @cartesi/cli@beta`). The build is
 driven by [`cartesi.toml`](../cartesi.toml) at the repo root and stores the
 machine under `.cartesi/image`.
 
@@ -195,6 +195,16 @@ described the chain being replaced (`rollup.json`, `outputs-addresses.env`,
 Everything the stack keeps is in the containers and two volumes, so
 `docker compose down -v` is the whole teardown, including the machine servers
 op-cartesi forks per block.
+
+A new emulator version needs both halves of that. It cannot load a machine an
+older one stored, and it gives the same guest a different state root, so the
+snapshot and the chain grown from it are replaced together:
+
+```sh
+docker compose down -v
+cartesi build
+docker compose up --build
+```
 
 One thing outside the compose files exists because of them. A machine server in
 a container of its own needed `machine.Remote.Fork` to rewrite the address a

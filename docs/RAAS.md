@@ -88,7 +88,7 @@ digest, with the derived genesis root hash recorded next to the bytes. Two
 things must be recorded that are easy to forget because the devnet gets them for
 free:
 
-- **The emulator version.** The repository pins machine-emulator 0.21.0 by
+- **The emulator version.** The repository pins machine-emulator 0.23.0 by
   probing a running server. A stored machine is not portable across emulator
   versions in the way a genesis file is portable across geth versions, so the
   version is part of the chain's identity, not part of its deployment.

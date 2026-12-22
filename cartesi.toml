@@ -18,9 +18,3 @@ user = "dapp"
 # Defaults otherwise: the docker builder, with the repo root as its context.
 [drives.root]
 dockerfile = "demo/Dockerfile"
-
-# machine-emulator 0.21.0 needs a matching kernel and the CLI's sdk carries
-# none yet. This is the macOS homebrew location; on linux the emulator's own
-# images usually live in /usr/share/cartesi-machine/images/.
-[machine]
-ram_image = "/opt/homebrew/etc/cartesi/images/linux.bin"

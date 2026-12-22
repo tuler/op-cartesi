@@ -54,9 +54,12 @@ places them itself, where the spec recommends 2^55; the shim finds the drive by
 its label through the machine config
 ([ACCOUNTS.md §5.1](../docs/ACCOUNTS.md)), so auto-placement is fine.
 
-It also pins `machine.ram_image` to a machine-emulator-0.21.0-compatible kernel
-installed on the host (the macOS homebrew path; adjust for your OS) until
-the CLI's sdk ships one.
+The kernel is whatever comes with the emulator that `cartesi build` runs. The
+CLI prefers a `cartesi-machine` installed on the host and falls back to its sdk
+image, which carries emulator 0.23.0 and Linux 6.18. The kernel is part of the
+genesis state, so two hosts that should agree on genesis have to build with the
+same one. A host emulator with no kernel at its default path needs
+`ram_image = "<path>"` under `[machine]`.
 
 Genesis parameters (`CHAIN_ID`, `OWNER`) are Dockerfile `ARG`s baked into the
 image environment, which `cartesi build` passes into the machine — so they too
