@@ -231,6 +231,11 @@ services:
   # The OP images carry no shell, so there is no healthcheck to depend on for
   # op-node; `restart: on-failure` covers the seconds between its container
   # starting and its RPC answering.
+  #
+  # --txmgr.receipt-query-interval is what keeps `nonce too low` out of the L1
+  # log, here and in op-proposer. By default the transaction manager looks for
+  # a receipt every 12s and rebroadcasts every 12s; the two timers fire
+  # together, and the rebroadcast re-sends a transaction anvil already mined.
   op-batcher:
     image: ${OP_BATCHER_IMAGE:-us-docker.pkg.dev/oplabs-tools-artifacts/images/op-batcher:v1.19.1}
     command:
@@ -243,6 +248,7 @@ services:
       - --sub-safety-margin=4
       - --poll-interval=2s
       - --num-confirmations=1
+      - --txmgr.receipt-query-interval=1s
       - --max-channel-duration=2
       - --rpc.addr=0.0.0.0
       - --rpc.port=8548
@@ -272,6 +278,8 @@ services:
       - --superroot-rpcs=http://op-node:9545
       - --game-type=${DISPUTE_GAME_TYPE:-5}
       - --private-key=${PROPOSER_KEY:-0x5de4111afa1a4b94908f83103eb1f1706367c2e68ca870fc3fb9a804cdab365a}
+      - --num-confirmations=1
+      - --txmgr.receipt-query-interval=1s
       - --proposal-interval=20s
       - --poll-interval=4s
       - --allow-non-finalized

@@ -298,6 +298,12 @@ here the set is this chain alone. Three things follow:
 - A game is created already resolved for the defender, so nothing has to resolve
   it. A wrong proposal is stopped by the guardian, not by winning the game.
 
+`op-batcher` and `op-proposer` both run with
+`--txmgr.receipt-query-interval=1s`. The default is 12 seconds, the same as the
+interval at which they rebroadcast a pending transaction, and with the two timers
+in step they re-send transactions that anvil has already mined. Each one shows in
+the L1 log as `nonce too low`. It is harmless, but it reads like a fault.
+
 Deploying `OptimismPortal` also makes OP's own withdrawal path work:
 `proveWithdrawalTransaction` wants a storage proof of the
 L2ToL1MessagePasser's `sentMessages` trie, and the shim maintains exactly
