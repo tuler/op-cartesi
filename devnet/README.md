@@ -97,14 +97,15 @@ compose runs those inside the container being checked.
 
 The OP monorepo publishes **no binaries** — its releases carry source archives
 only — so its images are the official way to get op-node, op-batcher and
-op-proposer, and anvil and forge come from foundry's. They are pinned in
-`compose.yaml`, and versioned independently upstream, so the tags do not match:
+op-proposer. op-deployer's also carries the one forge version it will deploy
+with; anvil and cast come from foundry's. They are pinned in `compose.yaml`
+and `devnet/compose/Dockerfile`, and versioned independently upstream, so the tags do not match:
 
 ```
-us-docker.pkg.dev/oplabs-tools-artifacts/images/op-node:v1.19.3
-us-docker.pkg.dev/oplabs-tools-artifacts/images/op-batcher:v1.16.11
-us-docker.pkg.dev/oplabs-tools-artifacts/images/op-proposer:v1.16.3
-us-docker.pkg.dev/oplabs-tools-artifacts/images/op-deployer:v0.7.1
+us-docker.pkg.dev/oplabs-tools-artifacts/images/op-node:v1.22.0
+us-docker.pkg.dev/oplabs-tools-artifacts/images/op-batcher:v1.19.1
+us-docker.pkg.dev/oplabs-tools-artifacts/images/op-proposer:v1.18.0
+us-docker.pkg.dev/oplabs-tools-artifacts/images/op-deployer:v0.10.2
 ```
 
 Because every piece is a container on one network, there is no host gateway
@@ -264,6 +265,9 @@ Two things about a devnet L1 that the standard path does not handle:
   OPCM from a per-chain table. `deploy-l1.ts` uses `--intent-type custom`,
   which deploys the superchain contracts and implementations along the way —
   so the separate `op-deployer bootstrap` step turns out not to be needed.
+  The same table holds the SP1 verifier for the suite's ZK dispute game, so
+  `--deploy-mock-sp1-verifier` puts a stand-in there. It accepts any proof;
+  that is tolerable because no ZK game is registered, and only on a devnet.
 - Only the L1 half of the output is used. `inspect genesis` and `inspect
   rollup` describe an op-geth L2 with predeploys and an allocs file, none of
   which exists here; this chain's genesis is the machine's root hash. So
@@ -278,10 +282,21 @@ FACTORY=$(grep DISPUTE_GAME_FACTORY devnet/l1-addresses.env | cut -d= -f2)
 cast call "$FACTORY" 'gameCount()(uint256)' --rpc-url http://127.0.0.1:8600
 ```
 
-Proposals are made into the **permissioned** game (type 1), by the proposer
+Proposals are made into the **permissioned** game (type 5), by the proposer
 address the deployment authorised, and are never disputed — there is no fault
 proof VM that can execute a Cartesi Machine. That is how OP chains launch;
 real disputes are the settlement track.
+
+Type 5 is the only game `op-deployer` registers since 0.8. What it proposes is a
+*super root*, a hash over the output roots of a set of chains at one timestamp;
+here the set is this chain alone. Three things follow:
+
+- op-proposer reads `superroot_atTimestamp`, which op-node serves only with a
+  safe head database, hence `--safedb.path` on the sequencer's op-node.
+- A game is indexed by L2 timestamp, not by block number, and the output root
+  of this chain is `rootClaimByChainId(<L2 chain id>)`, not `rootClaim()`.
+- A game is created already resolved for the defender, so nothing has to resolve
+  it. A wrong proposal is stopped by the guardian, not by winning the game.
 
 Deploying `OptimismPortal` also makes OP's own withdrawal path work:
 `proveWithdrawalTransaction` wants a storage proof of the
@@ -418,15 +433,14 @@ OP `Withdrawal` message whose hash enters the block's withdrawal trie. Then
 `proveWithdrawal` / `finalizeWithdrawal` drive `OptimismPortal` — with one
 devnet substitution: the guide's `waitToFinalize` measures the proof's age
 against the caller's wall clock, and the devnet advances *anvil's* clock
-past the week of delays instead, resolving the permissioned game by hand
-along the way (`scripts/lib/portal.ts`). Nothing about op-node, op-batcher
-or op-proposer is modified or aware of any of this — the root claim
-op-proposer already publishes is what the proof runs against.
+past the week of delays instead (`scripts/lib/portal.ts`). Nothing about
+op-node, op-batcher or op-proposer is modified or aware of any of this — the
+proposal op-proposer already publishes is what the proof runs against.
 
 The voucher path remains for application outputs the portal has no notion
 of. `deploy-outputs.ts` puts its L1 half in place — the validator that opens
-an OP proposal's root claim, the executor that runs a proven output — and
-registers the standard messenger pair with the guest (which the ERC-20
+the output root in an OP proposal, the executor that runs a proven output —
+and registers the standard messenger pair with the guest (which the ERC-20
 bridging below needs). It is the `outputs` service, the one step of the flow
 that waits for you rather than for another process:
 `docker compose run --rm outputs`. `execute-voucher.ts` and

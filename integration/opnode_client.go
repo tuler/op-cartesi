@@ -10,7 +10,10 @@ import (
 )
 
 // engineClient issues the same Engine API calls, with the same method names,
-// argument order and types, as op-node's sources.EngineAPIClient at v1.19.2.
+// argument order and types, as op-node's sources.EngineAPIClient at v1.20.2.
+// The devnet runs a newer op-node. v1.20.2 is the last release that builds
+// against op-geth, which the shim links: from v1.21.0 the monorepo uses
+// upstream go-ethereum instead.
 //
 // op-node's own client is not imported directly because op-service/sources
 // transitively pulls in op-core/superchain, whose //go:embed of a generated

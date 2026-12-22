@@ -56,7 +56,7 @@
 
 <rect class="b" x="240" y="244" width="170" height="88" rx="8"/>
 <text class="t" x="254" y="270">op-proposer</text>
-<text class="m" x="254" y="290">:8560 · game type 1</text>
+<text class="m" x="254" y="290">:8560 · game type 5</text>
 <text class="m" x="254" y="306">every 20s</text>
 
 <rect class="b" x="470" y="244" width="220" height="88" rx="8"/>
@@ -144,10 +144,10 @@
 <path class="edge" d="M 135 244 L 135 188" marker-end="url(#ah)"/>
 <text class="lbl" x="143" y="214">batches → inbox (calldata)</text>
 <path class="edge" d="M 310 244 L 310 188" marker-end="url(#ah)"/>
-<text class="lbl" x="318" y="214">create game (output root)</text>
+<text class="lbl" x="318" y="214">create game (super root)</text>
 
 <path class="edge" d="M 500 332 L 500 360 L 325 360 L 325 336" marker-end="url(#ah)"/>
-<text class="lbl" x="350" y="354">outputAtBlock</text>
+<text class="lbl" x="350" y="354">superroot_atTimestamp</text>
 
 <path class="edge" d="M 440 436 L 135 436 L 135 336" marker-end="url(#ah)"/>
 <text class="lbl" x="150" y="428">pulls L2 blocks (:8545)</text>

@@ -188,8 +188,13 @@ services:
   # op-node in sequencer mode: it drives block production, and every L2 block
   # carries the L1-attributes deposit it injects. Everything it needs to know
   # about the deployment is inside rollup.json, so its command line is fixed.
+  #
+  # The safe head database records which L1 block each safe head came from.
+  # op-node will not serve op-proposer the super roots it proposes without one.
+  # It is a tmpfs because derivation rebuilds it, and a copy that outlived its
+  # chain would describe the wrong one.
   op-node:
-    image: ${OP_NODE_IMAGE:-us-docker.pkg.dev/oplabs-tools-artifacts/images/op-node:v1.19.3}
+    image: ${OP_NODE_IMAGE:-us-docker.pkg.dev/oplabs-tools-artifacts/images/op-node:v1.22.0}
     command:
       - op-node
       - --l1=http://l1:8600
@@ -201,6 +206,7 @@ services:
       - --rollup.config=/devnet/rollup.json
       - --sequencer.enabled
       - --sequencer.l1-confs=0
+      - --safedb.path=/safedb
       - --verifier.l1-confs=0
       - --p2p.disable
       - --l1.beacon.ignore
@@ -208,6 +214,8 @@ services:
       - --rpc.port=9545
     volumes:
       - ./devnet:/devnet:ro
+    tmpfs:
+      - /safedb
     ports:
       - "127.0.0.1:9545:9545"
     depends_on:
@@ -224,7 +232,7 @@ services:
   # op-node; `restart: on-failure` covers the seconds between its container
   # starting and its RPC answering.
   op-batcher:
-    image: ${OP_BATCHER_IMAGE:-us-docker.pkg.dev/oplabs-tools-artifacts/images/op-batcher:v1.16.11}
+    image: ${OP_BATCHER_IMAGE:-us-docker.pkg.dev/oplabs-tools-artifacts/images/op-batcher:v1.19.1}
     command:
       - op-batcher
       - --l1-eth-rpc=http://l1:8600
@@ -247,7 +255,9 @@ services:
         condition: service_started
     restart: on-failure
 
-  # Reads optimism_outputAtBlock from op-node and creates a game per proposal.
+  # Reads superroot_atTimestamp from op-node and creates a game per proposal: a
+  # super root over a set of chains that has only this one in it. Game type 5
+  # is the permissioned game op-deployer registers.
   # --allow-non-finalized because anvil has no beacon chain to finalize
   # anything, so a proposer that waited for finality would never propose.
   #
@@ -255,12 +265,12 @@ services:
   # which does not exist until op-deployer has run; proposer.sh reads it from
   # the file the deploy wrote.
   op-proposer:
-    image: ${OP_PROPOSER_IMAGE:-us-docker.pkg.dev/oplabs-tools-artifacts/images/op-proposer:v1.16.3}
+    image: ${OP_PROPOSER_IMAGE:-us-docker.pkg.dev/oplabs-tools-artifacts/images/op-proposer:v1.18.0}
     entrypoint: ["/bin/sh", "/devnet/compose/proposer.sh"]
     command:
       - --l1-eth-rpc=http://l1:8600
-      - --rollup-rpc=http://op-node:9545
-      - --game-type=${DISPUTE_GAME_TYPE:-1}
+      - --superroot-rpcs=http://op-node:9545
+      - --game-type=${DISPUTE_GAME_TYPE:-5}
       - --private-key=${PROPOSER_KEY:-0x5de4111afa1a4b94908f83103eb1f1706367c2e68ca870fc3fb9a804cdab365a}
       - --proposal-interval=20s
       - --poll-interval=4s
@@ -324,7 +334,7 @@ services:
         condition: service_healthy
 
   verifier-node:
-    image: ${OP_NODE_IMAGE:-us-docker.pkg.dev/oplabs-tools-artifacts/images/op-node:v1.19.3}
+    image: ${OP_NODE_IMAGE:-us-docker.pkg.dev/oplabs-tools-artifacts/images/op-node:v1.22.0}
     command:
       - op-node
       - --l1=http://l1:8600

@@ -61,7 +61,7 @@ docker compose up      # the whole stack
 
 Each piece is a compose service — including the machine's console and the guest's own per-transaction reports — so the stack is one dependency graph you can bring up in part, watch, and restart a piece at a time. Docker and a machine snapshot are all it needs on your machine: no bun, no go, no foundry, no op-deployer. Client scripts drive it from the host: `bun scripts/deposit.ts <address> <wei>`, `bun scripts/withdraw.ts <address> <wei>`, and the ERC-20 pair. See **[devnet/README.md](devnet/README.md)**.
 
-The stack runs the **official released images** — op-node v1.19.3, op-batcher v1.16.11, op-proposer v1.16.3 — pinned in `compose.yaml`. The OP monorepo ships no binaries of its own, so its images are the distribution; nothing needs compiling but op-cartesi itself, which the compose build does.
+The stack runs the **official released images** — op-node v1.22.0, op-batcher v1.19.1, op-proposer v1.18.0 — pinned in `compose.yaml`. The OP monorepo ships no binaries of its own, so its images are the distribution; nothing needs compiling but op-cartesi itself, which the compose build does.
 
 ## Verification
 

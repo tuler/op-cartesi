@@ -3,27 +3,21 @@
 // against any OP chain: waitToProve finds the dispute game covering the
 // withdrawal's block, buildProveWithdrawal fetches the message passer's
 // storage proof with eth_getProof, and proveWithdrawal / finalizeWithdrawal
-// drive OptimismPortal. The withdrawal itself comes off the L2 receipt's
-// MessagePassed log, so callers hand over a receipt and nothing else.
+// drive OptimismPortal. The games here are super root games, indexed by L2
+// timestamp rather than by block number; viem maps one to the other. The
+// withdrawal itself comes off the L2 receipt's MessagePassed log, so callers
+// hand over a receipt and nothing else.
 //
 // One deliberate departure from the guide: no waitToFinalize. It measures
 // the proof's age against the caller's wall clock, and this devnet advances
 // *anvil's* clock past the delays instead of living through a week of them —
 // the two clocks disagree by exactly the amount skipped, so waitToFinalize
 // would wait out the real seven days. The devnet plumbing between prove and
-// finalize (advance time, resolve the permissioned game by hand, advance
-// past the air gap) stands in for it.
+// finalize, one jump of anvil's clock, stands in for it.
 
 import { config } from "devnet/env";
 import { l1Public, l1Wallet, l2Chain, l2Public } from "devnet/wallet";
-import { getAddress, parseAbi, type TransactionReceipt, toFunctionSelector } from "viem";
-
-const gameAbi = parseAbi([
-    "function status() view returns (uint8)",
-    "function resolve() returns (uint8)",
-    "function resolveClaim(uint256 claimIndex, uint256 numToResolve)",
-    "function maxClockDuration() view returns (uint64)",
-]);
+import { parseAbi, type TransactionReceipt, toFunctionSelector } from "viem";
 
 const portalDelaysAbi = parseAbi([
     "function proofMaturityDelaySeconds() view returns (uint256)",
@@ -73,81 +67,42 @@ export async function proveAndFinalizeWithdrawal(receipt: TransactionReceipt): P
     // block. waitToProve also lifts the withdrawal off the receipt's
     // MessagePassed log — the log the guest synthesizes for exactly this.
     console.error(`  waiting for a proposal covering L2 block ${receipt.blockNumber}`);
-    const { game, output, withdrawal } = await l1.waitToProve({
+    const { timestamp } = await l2.getBlock({ blockNumber: receipt.blockNumber });
+    const { game, withdrawal } = await l1.waitToProve({
         receipt,
         targetChain: l2Chain,
+        l2Timestamp: timestamp,
         pollingInterval: 4_000,
     });
     console.error(`  withdrawal ${withdrawal.withdrawalHash}`);
-    console.error(`  game ${output.outputIndex} proposes L2 block ${output.l2BlockNumber}`);
+    console.error(`  game ${game.index} proposes the L2 as of timestamp ${game.l2BlockNumber}`);
 
     // 2. The storage proof against the proposed block: eth_getProof on the
     // message passer, answered from the block's withdrawal trie.
-    const proveArgs = await l2.buildProveWithdrawal({ output, withdrawal });
+    const proveArgs = await l2.buildProveWithdrawal({ game, withdrawal });
 
     // 3. Prove.
     await waitL1(l1, caller.proveWithdrawal(proveArgs).catch(explainPortalRevert));
     console.error(`  proven against OptimismPortal at ${portal}`);
 
-    // 4. Outlive the delays and resolve the game — the devnet plumbing the
-    // header explains. The game proxy's address rides in the metadata word
-    // of the factory's GameId: (type ‖ timestamp ‖ address).
-    const gameProxy = getAddress(`0x${game.metadata.slice(26)}`);
-    const skipTime = async (seconds: bigint, what: string) => {
-        console.error(`  advancing anvil time by ${seconds}s (${what})`);
-        await l1.request({
-            method: "evm_increaseTime" as never,
-            params: [Number(seconds)] as never,
-        });
-        await l1.request({ method: "evm_mine" as never, params: [] as never });
-    };
-    const maturity = await l1.readContract({
-        address: portal,
-        abi: portalDelaysAbi,
-        functionName: "proofMaturityDelaySeconds",
-    });
-    const clock = await l1.readContract({
-        address: gameProxy,
-        abi: gameAbi,
-        functionName: "maxClockDuration",
-    });
-    await skipTime(
-        (maturity > clock ? maturity : clock) + 60n,
-        `proof maturity ${maturity}s, game clock ${clock}s`,
+    // 4. Outlive both delays — the devnet plumbing the header explains. The
+    // proof has to mature, and the game has to have been resolved for the
+    // finality delay (the air gap). The permissioned super root game resolves
+    // as it is created, so the two run side by side and one jump covers both.
+    const delay = (functionName: "proofMaturityDelaySeconds" | "disputeGameFinalityDelaySeconds") =>
+        l1.readContract({ address: portal, abi: portalDelaysAbi, functionName });
+    const maturity = await delay("proofMaturityDelaySeconds");
+    const finality = await delay("disputeGameFinalityDelaySeconds");
+    const skip = (maturity > finality ? maturity : finality) + 60n;
+    console.error(
+        `  advancing anvil time by ${skip}s ` +
+            `(proof maturity ${maturity}s, game finality delay ${finality}s)`,
     );
-
-    const status = await l1.readContract({
-        address: gameProxy,
-        abi: gameAbi,
-        functionName: "status",
+    await l1.request({
+        method: "evm_increaseTime" as never,
+        params: [Number(skip)] as never,
     });
-    if (status === 0) {
-        console.error("  resolving the dispute game");
-        await waitL1(
-            l1,
-            caller.writeContract({
-                address: gameProxy,
-                abi: gameAbi,
-                functionName: "resolveClaim",
-                args: [0n, 0n],
-            }),
-        );
-        await waitL1(
-            l1,
-            caller.writeContract({ address: gameProxy, abi: gameAbi, functionName: "resolve" }),
-        );
-    }
-
-    // The anchor registry accepts a game's claim only once it has been
-    // *resolved* for the finality delay (the air gap) — the clock starts at
-    // resolution, not at creation, so this jump has to come after resolve
-    // or finalize reverts with OptimismPortal_InvalidRootClaim.
-    const finality = await l1.readContract({
-        address: portal,
-        abi: portalDelaysAbi,
-        functionName: "disputeGameFinalityDelaySeconds",
-    });
-    await skipTime(finality + 60n, `dispute game finality delay ${finality}s`);
+    await l1.request({ method: "evm_mine" as never, params: [] as never });
 
     // 5. Finalize: the portal executes the withdrawal's call.
     await waitL1(

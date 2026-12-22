@@ -128,7 +128,7 @@ So **Isthmus is not merely "the next fork we haven't implemented"; it is the for
 
 Isthmus settles the *producer* side of the output root, not the *consumer* side.
 
-- **Producer side:** op-node can compute an output root at all. Without it, `optimism_outputAtBlock` fails on the `eth_getProof` call and `op-proposer` cannot function — there is no chain to propose. Confirmed against a released op-node (v1.19.3) rather than argued from source: `optimism_outputAtBlock` returns an output root for this chain, and the `withdrawalStorageRoot` it reports is byte-for-byte what `cartesi_getOutputsRoot` gives for the same block. `op-node`, `op-batcher` and `op-proposer` all stay stock.
+- **Producer side:** op-node can compute an output root at all. Without it, `optimism_outputAtBlock` fails on the `eth_getProof` call and `op-proposer` cannot function — there is no chain to propose. (What it proposes is a *super root*: the output roots of a set of chains at one timestamp, hashed together. The set here has one chain in it.) Confirmed against a released op-node (v1.22.0) rather than argued from source: `optimism_outputAtBlock` returns an output root for this chain, and the `withdrawalStorageRoot` it reports is byte-for-byte what `cartesi_getOutputsRoot` gives for the same block. `op-node`, `op-batcher` and `op-proposer` all stay stock.
 - **Consumer side:** `OptimismPortal.proveWithdrawalTransaction` verifies a withdrawal with an **MPT storage proof against `messagePasserStorageRoot`**. A commitment in that field is only useful to the portal if it is a real storage trie the portal's `SecureMerkleTrie` can walk. Handing it a Cartesi outputs root would not verify — the proof formats are unrelated.
 
 §5 closes the consumer side, by making `withdrawalsRoot` a genuine storage trie rather than a bare Cartesi root.
@@ -312,11 +312,11 @@ The guest adopts [`L2CrossDomainMessenger`](https://specs.optimism.io/protocol/p
 
 ### Cartesi outputs: the validator and the executor
 
-An application's own vouchers and notices — anything it emits for its own reasons, not for the bridge — settle through Cartesi's model, and the adaptation is one small contract for a structural reason. A Cartesi `Application` asks exactly one question before executing an output: `isOutputsMerkleRootValid(appContract, outputsMerkleRoot)`. An OP proposal already commits to the answer, because op-node builds its root claim as
+An application's own vouchers and notices — anything it emits for its own reasons, not for the bridge — settle through Cartesi's model, and the adaptation is one small contract for a structural reason. A Cartesi `Application` asks exactly one question before executing an output: `isOutputsMerkleRootValid(appContract, outputsMerkleRoot)`. An OP proposal already commits to the answer, because it claims an output root for this chain, which op-node builds as
 
     keccak256(version ‖ stateRoot ‖ messagePasserStorageRoot ‖ blockHash)
 
-and on this chain `messagePasserStorageRoot` is the header's `withdrawalsRoot` — the withdrawal trie, which holds the Cartesi outputs Merkle root at a reserved slot. So `OPOutputsMerkleRootValidator` opens a game's root claim — four words, one keccak, and one storage proof verified by the same `SecureMerkleTrie` the portal runs — and records the outputs root it commits to. That is the entire adaptation between the two settlement models. Nothing forks `OptimismPortal`.
+and on this chain `messagePasserStorageRoot` is the header's `withdrawalsRoot` — the withdrawal trie, which holds the Cartesi outputs Merkle root at a reserved slot. So `OPOutputsMerkleRootValidator` opens the output root a game claims for this chain — four words, one keccak, and one storage proof verified by the same `SecureMerkleTrie` the portal runs — and records the outputs root it commits to. That is the entire adaptation between the two settlement models. Nothing forks `OptimismPortal`.
 
 Two pieces on this side of the boundary:
 
@@ -364,7 +364,7 @@ The shim decodes the guest's `EvmLog` notices into real receipt logs — the gue
 
 ### What is still assumed
 
-Proposals go into the permissioned game and nothing can dispute them, so the validator's `requireDefenderWins` is false on the devnet and its `maturityDelay` is zero. Those are constructor arguments rather than hidden assumptions: a chain with a real proof system sets both, and the same contract then waits for a resolved game past the dispute window. That proof system is §8, and it is the only thing between this and a trust-minimised bridge.
+Proposals go into the permissioned game and nothing can dispute them, so the validator's `requireDefenderWins` is false on the devnet and its `maturityDelay` is zero. Those are constructor arguments rather than hidden assumptions: a chain with a real proof system sets both, and the same contract then waits for a resolved game past the dispute window. (Both, because the resolved check alone means nothing for the permissioned super root game: it is created already resolved for the defender.) That proof system is §8, and it is the only thing between this and a trust-minimised bridge.
 
 ---
 
@@ -587,7 +587,7 @@ reading misses:
   already the one this repo calls.
 - **Dave as an `IDisputeGame`.** Everything above, plus an adapter reconciling
   tournament semantics with OP's game semantics (clock, bonds, `resolve`,
-  airgap) and Dave's L1-block-range epochs with OP's per-block `l2BlockNumber`,
+  airgap) and Dave's L1-block-range epochs with OP's per-timestamp `l2SequenceNumber`,
   plus binding the resolved machine-state hash to the `stateRoot` inside
   op-node's output-root preimage.
 

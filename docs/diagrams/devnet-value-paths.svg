@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 420" role="img">
-<title>Three value paths. A deposit travels from deposit.ts — or from deposit-erc20.ts through L1StandardBridge — into the OptimismPortal, is derived by op-node into an L2 deposit transaction, reaches the machine as an EvmAdvance input, and is credited to the routed guest's accounts drive. A withdrawal leaves from withdraw.ts through the L2ToL1MessagePasser predeploy — or from withdraw-erc20.ts through the L2StandardBridge and messenger — into the block's withdrawal trie, which is the header's withdrawalsRoot, is proposed by op-proposer as a dispute game, and is proven and finalized on the OptimismPortal, which pays from the ether lockbox or lets L1StandardBridge release its escrow. An application's own voucher enters the outputs tree, whose root sits at a reserved slot of the same withdrawal trie, and after a proposal the outputs validator opens the root claim so execute-voucher.ts can run the voucher through OutputExecutor.</title>
+<title>Three value paths. A deposit travels from deposit.ts — or from deposit-erc20.ts through L1StandardBridge — into the OptimismPortal, is derived by op-node into an L2 deposit transaction, reaches the machine as an EvmAdvance input, and is credited to the routed guest's accounts drive. A withdrawal leaves from withdraw.ts through the L2ToL1MessagePasser predeploy — or from withdraw-erc20.ts through the L2StandardBridge and messenger — into the block's withdrawal trie, which is the header's withdrawalsRoot, is proposed by op-proposer as a dispute game, and is proven and finalized on the OptimismPortal, which pays from the ether lockbox or lets L1StandardBridge release its escrow. An application's own voucher enters the outputs tree, whose root sits at a reserved slot of the same withdrawal trie, and after a proposal the outputs validator opens the output root so execute-voucher.ts can run the voucher through OutputExecutor.</title>
 <style>
   .b     { fill: #ffffff; stroke: #9fada5; stroke-width: 1.2; }
   .b-acc { fill: #ffffff; stroke: #0b7a63; stroke-width: 1.6; }
@@ -96,11 +96,11 @@
 
 <rect class="b" x="412" y="354" width="170" height="46" rx="7"/>
 <text class="ts" x="424" y="373">op-proposer</text>
-<text class="m" x="424" y="390">root claim → game</text>
+<text class="m" x="424" y="390">output root → game</text>
 
 <rect class="b-acc" x="606" y="354" width="170" height="46" rx="7"/>
 <text class="ts" x="618" y="373">outputs validator</text>
-<text class="m" x="618" y="390">opens the root claim</text>
+<text class="m" x="618" y="390">opens the output root</text>
 
 <rect class="b-acc" x="800" y="354" width="170" height="46" rx="7"/>
 <text class="ts" x="812" y="373">execute-voucher.ts</text>

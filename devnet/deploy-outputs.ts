@@ -70,6 +70,7 @@ export async function deployOutputs(): Promise<void> {
                 DISPUTE_GAME_FACTORY_ADDRESS: a.disputeGameFactory,
                 DEPOSIT_CONTRACT_ADDRESS: optimismPortal,
                 DISPUTE_GAME_TYPE: a.disputeGameType,
+                L2_CHAIN_ID: String(chainParams().l2ChainId),
                 OUTPUT_MATURITY_DELAY: maturityDelay,
                 OUTPUT_REQUIRE_RESOLVED: requireResolved,
             },

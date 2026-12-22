@@ -9,7 +9,7 @@ import (
 	opcrollup "github.com/tuler/op-cartesi/rollup"
 )
 
-// The field set op-node's rollup.Config declares at v1.19.2. op-node's own
+// The field set op-node's rollup.Config declares at v1.22.0. op-node's own
 // parser cannot be linked here (see opnode_client.go), so the generated
 // document is checked against the schema directly: every key the shim emits
 // must be one op-node reads, and every key op-node requires must be present.
@@ -30,6 +30,7 @@ var (
 		"l1_system_config_address": true, "chain_op_config": true,
 		"alt_da": true, "pectra_blob_schedule_time": true,
 		"keep_karst_upgrade_gas": true, "karst_time": true, "lagoon_time": true,
+		"settlement_chain_id": true,
 	}
 	requiredSystemConfigKeys = []string{"batcherAddr", "overhead", "scalar", "gasLimit", "eip1559Params"}
 )
