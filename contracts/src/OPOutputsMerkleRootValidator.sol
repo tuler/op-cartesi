@@ -4,7 +4,7 @@ pragma solidity ^0.8.22;
 import {IOutputsMerkleRootValidator} from "cartesi-rollups-contracts/src/consensus/IOutputsMerkleRootValidator.sol";
 import {IERC165} from "@openzeppelin-contracts-5.2.0/utils/introspection/IERC165.sol";
 
-import {IDisputeGame, IDisputeGameFactory} from "./interfaces/IDisputeGame.sol";
+import {IAnchorStateRegistry, IDisputeGame, IDisputeGameFactory, IOptimismPortal} from "./interfaces/IDisputeGame.sol";
 import {SecureMerkleTrie} from "./vendor/optimism/SecureMerkleTrie.sol";
 import {RLPReader} from "./vendor/optimism/RLPReader.sol";
 
@@ -39,12 +39,17 @@ struct OutputRootProof {
 /// proposal made by stock `op-proposer` into an outputs root that stock
 /// `Application.executeOutput` will accept.
 ///
-/// Nothing here touches `OptimismPortal`. Since the withdrawal trie is a
+/// Nothing here changes `OptimismPortal`. Since the withdrawal trie is a
 /// genuine Ethereum storage trie, the portal's own withdrawal path works
 /// unmodified for OP `Withdrawal` messages the guest emits; this contract
 /// exists for the outputs the portal cannot execute — Cartesi vouchers and
 /// notices, ERC-20 withdrawals among them — which verify against the outputs
 /// root this contract records.
+///
+/// A proposal the guardian blocks stops counting here as it does there. The
+/// portal asks OP's `AnchorStateRegistry` whether a game still stands, and this
+/// contract asks the same registry the same questions, both when a proposal is
+/// accepted and every time an output is executed against it.
 contract OPOutputsMerkleRootValidator is IOutputsMerkleRootValidator {
     /// @notice The reserved slot of the withdrawal trie that holds the Cartesi
     /// outputs Merkle root — the hash of a name rather than a small integer,
@@ -58,6 +63,12 @@ contract OPOutputsMerkleRootValidator is IOutputsMerkleRootValidator {
     uint8 internal constant DEFENDER_WINS = 2;
 
     IDisputeGameFactory public immutable factory;
+    /// @notice The portal whose registry decides which proposals still stand.
+    ///
+    /// The portal rather than the registry itself, because an OP upgrade can
+    /// move the portal to a new registry. The guardian then acts on the new
+    /// one, and a validator holding the old address would never hear of it.
+    IOptimismPortal public immutable portal;
     /// @notice Only games of this type are read. A chain that later registers a
     /// Cartesi-native game type points a new validator at it.
     uint32 public immutable gameType;
@@ -82,17 +93,20 @@ contract OPOutputsMerkleRootValidator is IOutputsMerkleRootValidator {
     /// created already resolved for the defender.
     bool public immutable requireDefenderWins;
 
-    /// @notice An outputs root, and the L2 sequence number of the proposal that
-    /// established it: a timestamp or a block number, as the game type has it.
-    mapping(bytes32 => uint256) public acceptedAtL2SequenceNumber;
-    /// @notice The machine root of the highest proposal accepted so far, and
-    /// that proposal's L2 sequence number.
+    /// @notice The proposal each outputs root is accepted on the strength of:
+    /// the highest one it was seen at, among those that still stand.
+    ///
+    /// The game is kept, not only the fact of acceptance, because the guardian
+    /// can block a proposal after it was accepted.
+    mapping(bytes32 => IDisputeGame) public acceptedGame;
+    /// @notice The highest proposal accepted so far, among those that still
+    /// stand, and the machine root it commits to.
     ///
     /// This costs nothing to keep: OP's output root already commits to the
     /// machine's Merkle root in the same preimage as the outputs root, so
     /// opening a claim yields both of the fields Cartesi's interface asks for.
+    IDisputeGame internal lastFinalizedGame;
     bytes32 internal lastFinalizedMachineRoot;
-    uint256 internal lastFinalizedL2SequenceNumber;
 
     event OutputsMerkleRootAccepted(
         bytes32 indexed outputsMerkleRoot, uint256 indexed gameIndex, uint256 l2SequenceNumber
@@ -101,12 +115,14 @@ contract OPOutputsMerkleRootValidator is IOutputsMerkleRootValidator {
     error WrongGameType(uint32 got, uint32 want);
     error GameNotResolved(uint8 status);
     error GameChallenged();
+    error GameBlocked(IDisputeGame game);
     error GameTooYoung(uint64 createdAt, uint256 maturesAt);
     error ProofDoesNotMatchClaim(bytes32 computed, bytes32 claimed);
     error OutputsRootValueTooLong(uint256 length);
 
     constructor(
         IDisputeGameFactory factory_,
+        IOptimismPortal portal_,
         uint32 gameType_,
         uint256 l2ChainId_,
         address appContract_,
@@ -114,6 +130,7 @@ contract OPOutputsMerkleRootValidator is IOutputsMerkleRootValidator {
         bool requireDefenderWins_
     ) {
         factory = factory_;
+        portal = portal_;
         gameType = gameType_;
         l2ChainId = l2ChainId_;
         appContract = appContract_;
@@ -127,7 +144,8 @@ contract OPOutputsMerkleRootValidator is IOutputsMerkleRootValidator {
     /// Permissionless by design: both proofs are checked against a claim
     /// already on L1, so anyone submitting them can only make true statements.
     /// Whoever wants to execute an output calls this once for the proposal
-    /// they intend to prove against.
+    /// they intend to prove against. If the guardian later blocks that proposal,
+    /// calling this again with one that stands makes the output executable.
     ///
     /// @param outputsRootProof The storage proof of OUTPUTS_ROOT_SLOT against
     /// the proposal's messagePasserStorageRoot: the RLP trie nodes
@@ -141,6 +159,7 @@ contract OPOutputsMerkleRootValidator is IOutputsMerkleRootValidator {
         uint8 status = game.status();
         if (status == CHALLENGER_WINS) revert GameChallenged();
         if (requireDefenderWins && status != DEFENDER_WINS) revert GameNotResolved(status);
+        if (_isBlocked(game)) revert GameBlocked(game);
 
         uint64 createdAt = game.createdAt();
         if (block.timestamp < uint256(createdAt) + maturityDelay) {
@@ -163,16 +182,36 @@ contract OPOutputsMerkleRootValidator is IOutputsMerkleRootValidator {
         // The outputs tree is cumulative over the chain, so a later proposal
         // establishes a superset of what an earlier one did. Keeping the
         // highest proposal an outputs root was seen at makes that visible without
-        // changing the answer.
+        // changing the answer. A blocked proposal gives way to any that stands.
         uint256 l2SequenceNumber = game.l2SequenceNumber();
-        if (l2SequenceNumber > acceptedAtL2SequenceNumber[outputsMerkleRoot]) {
-            acceptedAtL2SequenceNumber[outputsMerkleRoot] = l2SequenceNumber;
+        if (_supersedes(l2SequenceNumber, acceptedGame[outputsMerkleRoot])) {
+            acceptedGame[outputsMerkleRoot] = game;
         }
-        if (l2SequenceNumber > lastFinalizedL2SequenceNumber) {
-            lastFinalizedL2SequenceNumber = l2SequenceNumber;
+        if (_supersedes(l2SequenceNumber, lastFinalizedGame)) {
+            lastFinalizedGame = game;
             lastFinalizedMachineRoot = proof.stateRoot;
         }
         emit OutputsMerkleRootAccepted(outputsMerkleRoot, gameIndex, l2SequenceNumber);
+    }
+
+    /// @notice Whether the guardian has blocked a proposal, by the two checks
+    /// `OptimismPortal` makes before it lets a withdrawal be proven against one.
+    /// A paused system blocks every proposal until it is unpaused.
+    function _isBlocked(IDisputeGame game) internal view returns (bool) {
+        IAnchorStateRegistry registry = portal.anchorStateRegistry();
+        return !registry.isGameProper(game) || !registry.isGameRespected(game);
+    }
+
+    /// @notice Whether an accepted proposal still counts. A game accepted while
+    /// in progress can also lose afterwards.
+    function _stands(IDisputeGame game) internal view returns (bool) {
+        return address(game) != address(0) && game.status() != CHALLENGER_WINS && !_isBlocked(game);
+    }
+
+    /// @notice Whether a proposal at this L2 sequence number replaces the one
+    /// recorded.
+    function _supersedes(uint256 l2SequenceNumber, IDisputeGame recorded) internal view returns (bool) {
+        return !_stands(recorded) || l2SequenceNumber > recorded.l2SequenceNumber();
     }
 
     /// @notice Read the outputs root out of the withdrawal trie: a storage
@@ -194,13 +233,16 @@ contract OPOutputsMerkleRootValidator is IOutputsMerkleRootValidator {
     }
 
     /// @inheritdoc IOutputsMerkleRootValidator
+    ///
+    /// @dev Asks the registry every time rather than trusting the acceptance, so
+    /// a voucher cannot be paid out of a proposal the guardian has blocked since.
     function isOutputsMerkleRootValid(address appContract_, bytes32 outputsMerkleRoot)
         external
         view
         override
         returns (bool)
     {
-        return appContract_ == appContract && acceptedAtL2SequenceNumber[outputsMerkleRoot] != 0;
+        return appContract_ == appContract && _stands(acceptedGame[outputsMerkleRoot]);
     }
 
     /// @inheritdoc IOutputsMerkleRootValidator
@@ -209,14 +251,15 @@ contract OPOutputsMerkleRootValidator is IOutputsMerkleRootValidator {
     /// Answering it costs nothing here: the OP output root commits to the
     /// machine root in the same preimage as the outputs root, because on this
     /// chain the L2 state root simply *is* the machine root. A validator for an
-    /// EVM L2 would have no such value to return.
+    /// EVM L2 would have no such value to return. Zero while that proposal is
+    /// blocked, until one that stands is accepted.
     function getLastFinalizedMachineMerkleRoot(address appContract_)
         external
         view
         override
         returns (bytes32)
     {
-        if (appContract_ != appContract) return bytes32(0);
+        if (appContract_ != appContract || !_stands(lastFinalizedGame)) return bytes32(0);
         return lastFinalizedMachineRoot;
     }
 

@@ -20,3 +20,18 @@ interface IDisputeGameFactory {
         returns (uint32 gameType, uint64 timestamp, IDisputeGame proxy);
     function gameCount() external view returns (uint256);
 }
+
+/// @notice OP's record of which proposals still stand. The guardian blocks one
+/// by blacklisting its game, a whole set by retiring every game created so far,
+/// and all of them for a while by pausing.
+interface IAnchorStateRegistry {
+    /// @notice False for a game that the factory did not create, or that is
+    /// blacklisted or retired, and for every game while the system is paused.
+    function isGameProper(IDisputeGame game) external view returns (bool);
+    /// @notice Whether the game's type was the respected one at its creation.
+    function isGameRespected(IDisputeGame game) external view returns (bool);
+}
+
+interface IOptimismPortal {
+    function anchorStateRegistry() external view returns (IAnchorStateRegistry);
+}

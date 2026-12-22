@@ -296,7 +296,8 @@ here the set is this chain alone. Three things follow:
 - A game is indexed by L2 timestamp, not by block number, and the output root
   of this chain is `rootClaimByChainId(<L2 chain id>)`, not `rootClaim()`.
 - A game is created already resolved for the defender, so nothing has to resolve
-  it. A wrong proposal is stopped by the guardian, not by winning the game.
+  it. A wrong proposal is stopped by the guardian, not by winning the game, and
+  that holds for vouchers as well as for withdrawals through the portal.
 
 `op-batcher` and `op-proposer` both run with
 `--txmgr.receipt-query-interval=1s`. The default is 12 seconds, the same as the

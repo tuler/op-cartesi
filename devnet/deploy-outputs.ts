@@ -19,7 +19,8 @@ import { asKey, l1Public, l1Wallet } from "./lib/wallet.ts";
 // whether its game must have resolved. Zero and false are the permissioned
 // posture this chain already runs under — nothing can dispute a proposal,
 // because no fault proof VM can execute a Cartesi Machine. A chain with a real
-// proof system sets both.
+// proof system sets both. The guardian can still block a proposal, but only
+// before its outputs are executed, so a delay of zero leaves it no time to.
 const maturityDelay = process.env.OUTPUT_MATURITY_DELAY ?? "0";
 const requireResolved = process.env.OUTPUT_REQUIRE_RESOLVED ?? "false";
 const executorFunding = BigInt(process.env.EXECUTOR_FUNDING ?? "10000000000000000000");
