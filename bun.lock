@@ -37,7 +37,7 @@
       "name": "@op-cartesi/app",
       "version": "0.0.0",
       "dependencies": {
-        "@cartesi/rollup": "alpha",
+        "@cartesi/rollup": "beta",
         "@op-cartesi/abis": "workspace:*",
         "@op-cartesi/accounts": "workspace:*",
         "@op-cartesi/evm": "workspace:*",
@@ -124,7 +124,7 @@
 
     "@biomejs/cli-win32-x64": ["@biomejs/cli-win32-x64@2.5.8", "", { "os": "win32", "cpu": "x64" }, "sha512-I2czzXTY61f3nFJxXoMDq80t7MivxDEnCjE+8sDKoFfcKMaoQdkqhIFQ3KyY0XLzeSpUBYeNAXgD+iOV/BU0VA=="],
 
-    "@cartesi/rollup": ["@cartesi/rollup@1.0.0-alpha.1", "", { "dependencies": { "node-addon-api": "^8.3.0", "node-gyp-build": "^4.8.4" } }, "sha512-zeXB5Ak509JgrDRpNwldw1J8z0JKnrMZyEvSpZY9RNkUi740hpMxunGhTLDRyd634xL3Owgz19BAuRWK+GowSg=="],
+    "@cartesi/rollup": ["@cartesi/rollup@1.0.0-beta.1", "", { "dependencies": { "node-addon-api": "^8.9.2", "node-gyp-build": "^4.8.4" }, "hasInstallScript": true }, "sha512-+k3UhtsIXMK1wThrecnpV8FKS0+V5l0xKVzCLOdmBtcZeLeBbt79kmeEphpiRngxdim+c5VMLHWTfnnLzAdrLQ=="],
 
     "@esbuild/aix-ppc64": ["@esbuild/aix-ppc64@0.28.2", "", { "os": "aix", "cpu": "ppc64" }, "sha512-XExcO+dvLKvVtNTibSTBej1NCAbaGhWn9Ww1ZPx80qsahhPFe/8jgWP0IchNe0F3HwkU7n8ejhH8bjonqht8mQ=="],
 
@@ -430,7 +430,7 @@
 
     "nanoid": ["nanoid@3.3.17", "", { "bin": { "nanoid": "bin/nanoid.cjs" } }, "sha512-xQLf0A3HOMlgHq0n247/LRuAOYmB7dXJ/DvAxGvsSBij45XtBSmQycu+F8ODbHwns/XyFZagyL1+J0Offw1E0g=="],
 
-    "node-addon-api": ["node-addon-api@8.9.1", "", {}, "sha512-4eUQWVPCUUUiBjLnHS3cXWeC6ryoPUc0U3rP7IuzapoGbzMqd/r6KKO0clr0b+snQhsrueFEhCZDdK+LK7hxKg=="],
+    "node-addon-api": ["node-addon-api@8.9.2", "", {}, "sha512-VijLXbi3UACN69I0JVXJsX4tjACjNoQDgv2gTF6sx2wWEi8tkSg2eX8p5gSIFi8z2+DL3oHmY6OyKce38SDolg=="],
 
     "node-gyp-build": ["node-gyp-build@4.8.4", "", { "bin": { "node-gyp-build": "bin.js", "node-gyp-build-optional": "optional.js", "node-gyp-build-test": "build-test.js" } }, "sha512-LA4ZjwlnUblHVgq0oBF3Jl/6h/Nvs5fzBLwdEF4nuxnFdsfajde4WfxtJr3CaiH+F6ewcIB/q4jQ4UzPyid+CQ=="],
 

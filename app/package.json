@@ -11,7 +11,7 @@
         "@op-cartesi/abis": "workspace:*",
         "@op-cartesi/accounts": "workspace:*",
         "@op-cartesi/evm": "workspace:*",
-        "@cartesi/rollup": "alpha",
+        "@cartesi/rollup": "beta",
         "viem": "^2.55.18"
     },
     "devDependencies": {

@@ -55,10 +55,10 @@ live**, so the host can read them without running anything.
 The design builds on three things that need no new emulator features.
 
 **Reading machine memory is a memcpy.** The remote protocol op-cartesi
-already speaks (`cartesi-jsonrpc-machine`, emulator 0.21) has
+already speaks (`cartesi-jsonrpc-machine`, emulator 0.23) has
 `machine.read_memory {address, length}`, and its implementation copies
-bytes out of the loaded machine — no execution, no hash-tree work. In 0.21
-it even reads across range boundaries, zero-filling gaps. The server
+bytes out of the loaded machine — no execution, no hash-tree work. It
+even reads across range boundaries, zero-filling gaps. The server
 processes requests sequentially, so a read against a parked machine is
 consistent by construction.
 
@@ -228,10 +228,10 @@ two documents describe the same detail, the spec is authoritative.
 - **Label `accounts`**, declared in the machine config with an **explicit
   start address**, a power-of-two length, and a non-shared backing store
   (`shared = false`, the default; §6.1 is why that is not a free choice). The recommended start is
-  `0x80000000000000` (2^55) — the classic `PMA_DRIVE_START`, which 0.21's
-  new auto-placement (drives packed just after RAM) leaves entirely free,
+  `0x80000000000000` (2^55) — the classic `PMA_DRIVE_START`, which the emulator's
+  auto-placement (drives packed just after RAM) leaves entirely free,
   and which is naturally aligned for any power-of-two size up to 2^55,
-  inside the emulator's 56-bit addressable cap. Explicit, because 0.21's
+  inside the emulator's 56-bit addressable cap. Explicit, because
   auto-placement depends on RAM length and drive order — nothing a
   consensus constant should depend on.
 - The host discovers the drive by label via `machine.get_initial_config`
@@ -666,9 +666,9 @@ as it is for every other Cartesi app.
   `cartesi/rollups-node` v2.0.0-alpha.12
   (`cmd/cartesi-rollups-machine-tool/accountdrive/`, whose tests pin the
   ewtools record layout).
-- Emulator mechanics: `cartesi/machine-emulator` v0.21.0
+- Emulator mechanics: `cartesi/machine-emulator` v0.23.0
   (`machine.read_memory`, `machine.get_proof`, address-range configs and
-  labels, NVRAM/UIO ranges); `cartesi/machine-guest-tools` v0.18.0
+  labels, NVRAM/UIO ranges); `cartesi/machine-guest-tools` v0.18.1
   (`libcmt` outputs-root write; NVRAM/UIO tooling);
   `cartesi/image-kernel` + `cartesi/linux` (pmem without DAX).
 - Well-known-address precedent: `cartesi/dave`

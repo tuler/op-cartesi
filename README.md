@@ -45,7 +45,7 @@ Two prerequisites for a devnet, and two more for working on the repository:
 | | | for |
 |---|---|---|
 | **docker** | with compose v2 (`docker compose`) | the devnet — every piece runs as a service |
-| **`cartesi`** | [@cartesi/cli](https://github.com/cartesi/cli) 2.0 alpha: `npm i -g @cartesi/cli@alpha` | building the guest snapshot, once |
+| **`cartesi`** | [@cartesi/cli](https://github.com/cartesi/cli) 2.0 beta: `npm i -g @cartesi/cli@beta` | building the guest snapshot, once |
 | bun | 1.3+ | the client scripts, the guest's tests, the type checks |
 | go | 1.25+ | building and testing op-cartesi outside a container |
 
@@ -67,7 +67,7 @@ The stack runs the **official released images** — op-node v1.19.3, op-batcher 
 
 Compatibility is checked against **op-node's own types** rather than hand-written JSON: the [`integration`](integration/) suite drives the shim over authenticated HTTP using `op-service/eth`, and checks each block with op-node's `ExecutionPayloadEnvelope.CheckBlockHash`, which independently reconstructs the header. A deliberate one-field mutation to header construction is caught there, so the check has teeth.
 
-The chain also builds blocks on a **real Cartesi Machine**: the JSON-RPC client is pinned to machine-emulator 0.21.0 by probing a running server, and `chain` and `machine` carry tests that load a real machine, build blocks on it, re-execute them as a verifier, and check that the outputs commitment the host computes is byte-identical to the one the guest maintains. They are skipped unless a snapshot is supplied:
+The chain also builds blocks on a **real Cartesi Machine**: the JSON-RPC client is pinned to machine-emulator 0.23.0 by probing a running server, and `chain` and `machine` carry tests that load a real machine, build blocks on it, re-execute them as a verifier, and check that the outputs commitment the host computes is byte-identical to the one the guest maintains. They are skipped unless a snapshot is supplied:
 
 ```sh
 cartesi build

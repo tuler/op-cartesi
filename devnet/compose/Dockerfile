@@ -19,7 +19,7 @@
 # Build context is the repo root: the Go build needs the whole module, and the
 # app is a bun workspace whose members live outside devnet/.
 
-ARG MACHINE_IMAGE=cartesi/machine-emulator:0.21.0
+ARG MACHINE_IMAGE=cartesi/machine-emulator:0.23.0
 ARG BUN_IMAGE=oven/bun:1.3
 ARG GO_IMAGE=golang:1.25-trixie
 ARG FOUNDRY_IMAGE=ghcr.io/foundry-rs/foundry:v1.3.0

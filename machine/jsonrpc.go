@@ -17,9 +17,10 @@ import (
 )
 
 // Remote drives a cartesi-jsonrpc-machine server (the emulator's remote
-// machine protocol), pinned to the protocol of machine-emulator 0.21.0
-// (JSON-RPC "get_version" reports 0.7.0; the 0.21.0-test prereleases this
-// client was developed against reported 0.6.x).
+// machine protocol), pinned to the protocol of machine-emulator 0.23.0
+// (JSON-RPC "get_version" reports 0.9.0). Every method used here has the same
+// shape it had in 0.21.0, but a machine stored by one version does not load in
+// another, so the server and the snapshot have to come from the same release.
 //
 // The wire format was established by probing a running server, not by reading
 // its rpc.discover schema: in the test prereleases the schema advertised
@@ -30,7 +31,7 @@ import (
 // through machine.read_reg, and cmio requests are fetched with an explicit
 // length. One method tightened between the prereleases and the release:
 // send_cmio_response takes the revert root hash only on advance-state
-// responses — required there, verified against the machine's own root — and
+// responses — verified there against the machine's own root — and
 // refuses it on every other kind (see sendCmioResponse).
 //
 // Snapshots map onto the server's "fork" method, which spawns a copy-on-write
@@ -87,7 +88,7 @@ func (r *Remote) Load(ctx context.Context, directory string) error {
 //
 // The natural method is machine.is_empty, implemented since the 0.21.0
 // release (the test prereleases advertised it but answered method-not-found).
-// The probe below is kept anyway: it works on every 0.21 build, and asking
+// The probe below is kept anyway: it works on every build since, and asking
 // for the root hash verifies the machine actually answers a real read rather
 // than merely existing. A server with no machine answers a distinct
 // "no machine" error.
@@ -236,7 +237,7 @@ func (r *Remote) receiveCmioRequest(ctx context.Context) (*cmioRequest, error) {
 	return &req, nil
 }
 
-// sendCmioResponse hands the guest a response, and 0.21.0 is strict about the
+// sendCmioResponse hands the guest a response, and the server is strict about the
 // revert_root_hash parameter: an advance-state response REQUIRES it — the
 // state the machine returns to if the guest rejects the input, which is what
 // makes a rejection leave no trace — and the machine checks it equals its own
@@ -395,7 +396,7 @@ func (r *Remote) Inspect(ctx context.Context, query []byte, maxCycles uint64) (*
 	if err != nil {
 		return nil, err
 	}
-	// No revert_root_hash: 0.21.0 refuses one on anything but an advance
+	// No revert_root_hash: the server refuses one on anything but an advance
 	// response, since the machine records no revert point for an inspect —
 	// the rollback is the caller discarding its fork.
 	if err := r.sendCmioResponse(ctx, CmioRxRequestInspectState, query, nil); err != nil {
@@ -437,7 +438,7 @@ func (r *Remote) GuestOutputsRoot(ctx context.Context) (common.Hash, error) {
 // ReadMemory copies bytes out of the loaded machine. The method is
 // machine.read_memory {address, length}, the result base64 bytes — the same
 // encoding style as every other buffer here. It executes nothing: the server
-// memcpys from the machine's address space (in 0.21 it even reads across
+// memcpys from the machine's address space (it even reads across
 // range boundaries, zero-filling gaps), and requests are processed
 // sequentially, so a read against a parked machine is consistent by
 // construction.
@@ -468,7 +469,7 @@ const (
 // declares no drive labeled "accounts".
 //
 // The config route is best-effort: machine.get_initial_config's flash_drive
-// entries carry label and start in 0.21, but unlike the hot-path methods in
+// entries carry label and start, but unlike the hot-path methods in
 // this file its shape is not pinned by a test against every guest, so a
 // failure falls back to the spec's well-known start instead of erroring. The
 // fallback is safe to guess with: a wrong address is caught downstream by the
