@@ -12,9 +12,10 @@
 // and explore the RPC surface.
 
 import { stack } from "./lib/env.ts";
-import { ensureJwt, runEngine } from "./lib/opcartesi.ts";
+import { ensureJwt, runEngine, writeChainConfig } from "./lib/opcartesi.ts";
 
 ensureJwt();
+await writeChainConfig();
 await runEngine({
     remote: process.env.MACHINE_REMOTE,
     snapshot: process.env.MACHINE_SNAPSHOT ?? stack.snapshotDir,

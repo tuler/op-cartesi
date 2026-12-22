@@ -131,7 +131,7 @@ services:
       retries: 30
 
   # Anchors the rollup to the L1 block the contracts landed in, writes
-  # rollup.json, the JWT secret, and the chain flags the engines must run with.
+  # rollup.json, the JWT secret, and the chain parameters the engines must run with.
   genesis:
     <<: *tools
     command: ["bun", "devnet/compose/genesis.ts"]

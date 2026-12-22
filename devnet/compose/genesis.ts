@@ -55,7 +55,7 @@ if (
 // describes the chain being replaced, and left in place it would describe it
 // to the scripts of the one replacing it. The L1 addresses are not in the
 // list: the deploy this step waited for has just written them.
-for (const file of [paths.outputsAddresses, paths.tokenEnv, paths.rollupConfig]) {
+for (const file of [paths.outputsAddresses, paths.tokenEnv, paths.rollupConfig, configFile]) {
     forget(file);
 }
 
@@ -65,12 +65,14 @@ for (const file of [paths.outputsAddresses, paths.tokenEnv, paths.rollupConfig])
 ensureJwt();
 
 await anchorRollup();
-await generateRollupConfig({ remote, snapshot });
 
-// One file, one source, both engines. It carries the consensus parameters and
-// nothing else: which machine an engine drives is its own business, and
-// differs between the sequencer and the verifier.
+// One file, one source, both engines — and the rollup config, which is
+// generated from it and so comes second. It carries the consensus parameters
+// and nothing else: which machine an engine drives is its own business, and
+// differs between the sequencer and the verifier. After the anchor, because
+// the genesis timestamp is one of the parameters.
 await writeChainConfig();
+await generateRollupConfig({ remote, snapshot });
 say(`wrote ${configFile} — the chain every engine here must serve`);
 
 // The generator is done with the machine, and a booted one is not cheap to

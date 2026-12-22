@@ -1,10 +1,11 @@
-// Invoking op-cartesi itself: the flags that decide what chain it serves, and
-// the two subcommands the devnet uses.
+// Invoking op-cartesi itself: the document that decides what chain it serves,
+// and the subcommands the devnet uses.
 //
-// `genesis` and `run` must be given the same chain flags — they are what
+// `genesis` and `run` must be given the same chain parameters — they are what
 // determine the L2 genesis block hash, so a rollup config generated with one
 // set and an engine started with another is a chain op-node rejects for
-// serving the wrong genesis. Hence one function producing both.
+// serving the wrong genesis. Hence `config` first, writing the one document
+// both are then given.
 
 import { existsSync, writeFileSync } from "node:fs";
 import { chainParams, paths, stack } from "./env.ts";
@@ -40,20 +41,23 @@ export interface MachineOptions {
  * what an engine in another language could not consume. */
 export async function writeChainConfig(): Promise<void> {
     const p = chainParams();
-    await must([
-        ...opCartesi(),
-        "config",
-        "-chain-id",
-        String(p.l2ChainId),
-        "-genesis.timestamp",
-        p.genesisTimestamp,
-        "-gas-limit",
-        p.gasLimit,
-        "-max-cycles-per-input",
-        p.maxCyclesPerInput,
-        "-out",
-        paths.chainConfig,
-    ]);
+    await must(
+        [
+            ...opCartesi(),
+            "config",
+            "-chain-id",
+            String(p.l2ChainId),
+            "-genesis.timestamp",
+            p.genesisTimestamp,
+            "-gas-limit",
+            p.gasLimit,
+            "-max-cycles-per-input",
+            p.maxCyclesPerInput,
+            "-out",
+            paths.chainConfig,
+        ],
+        { cwd: paths.repo },
+    );
 }
 
 /** How an engine is told which chain to serve, and which machine to drive.
