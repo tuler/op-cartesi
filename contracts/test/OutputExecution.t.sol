@@ -12,7 +12,9 @@ import {PasserTrieFixture} from "./PasserTrie.sol";
 import {
     OPOutputsMerkleRootValidator, OutputRootProof
 } from "../src/OPOutputsMerkleRootValidator.sol";
-import {IDisputeGame, IDisputeGameFactory} from "../src/interfaces/IDisputeGame.sol";
+import {
+    IAnchorStateRegistry, IDisputeGame, IDisputeGameFactory, IOptimismPortal
+} from "../src/interfaces/IDisputeGame.sol";
 import {OutputExecutor} from "../src/OutputExecutor.sol";
 
 /// @notice A dispute game with settable fields, standing in for OP's.
@@ -31,6 +33,10 @@ contract MockGame {
         l2SequenceNumber = l2SequenceNumber_;
         status = status_;
         createdAt = uint64(block.timestamp);
+    }
+
+    function setStatus(uint8 status_) external {
+        status = status_;
     }
 
     /// @dev Reverts for a chain the super root does not cover, as OP's does.
@@ -62,6 +68,50 @@ contract MockFactory {
     }
 }
 
+/// @notice The guardian's controls, as OP's AnchorStateRegistry answers for them.
+contract MockRegistry is IAnchorStateRegistry {
+    mapping(IDisputeGame => bool) public blacklisted;
+    mapping(IDisputeGame => bool) public unrespected;
+    uint64 public retirementTimestamp;
+    bool public paused;
+
+    function blacklist(IDisputeGame game) external {
+        blacklisted[game] = true;
+    }
+
+    function disrespect(IDisputeGame game) external {
+        unrespected[game] = true;
+    }
+
+    function retireAll() external {
+        retirementTimestamp = uint64(block.timestamp);
+    }
+
+    function setPaused(bool paused_) external {
+        paused = paused_;
+    }
+
+    function isGameProper(IDisputeGame game) external view returns (bool) {
+        return !blacklisted[game] && game.createdAt() > retirementTimestamp && !paused;
+    }
+
+    function isGameRespected(IDisputeGame game) external view returns (bool) {
+        return !unrespected[game];
+    }
+}
+
+contract MockPortal {
+    IAnchorStateRegistry public anchorStateRegistry;
+
+    constructor(IAnchorStateRegistry registry) {
+        anchorStateRegistry = registry;
+    }
+
+    function migrate(IAnchorStateRegistry registry) external {
+        anchorStateRegistry = registry;
+    }
+}
+
 contract Recipient {
     uint256 public received;
 
@@ -80,6 +130,8 @@ contract OutputExecutionTest is Test {
     uint8 constant DEFENDER_WINS = 2;
 
     MockFactory factory;
+    MockRegistry registry;
+    MockPortal portal;
     OPOutputsMerkleRootValidator validator;
     OutputExecutor executor;
 
@@ -87,9 +139,17 @@ contract OutputExecutionTest is Test {
 
     function setUp() public {
         factory = new MockFactory(GAME_TYPE);
+        registry = new MockRegistry();
+        portal = new MockPortal(registry);
         address predicted = vm.computeCreateAddress(address(this), vm.getNonce(address(this)) + 1);
         validator = new OPOutputsMerkleRootValidator(
-            IDisputeGameFactory(address(factory)), GAME_TYPE, L2_CHAIN_ID, predicted, 0, false
+            IDisputeGameFactory(address(factory)),
+            IOptimismPortal(address(portal)),
+            GAME_TYPE,
+            L2_CHAIN_ID,
+            predicted,
+            0,
+            false
         );
         executor = new OutputExecutor(validator);
         assertEq(address(executor), predicted, "executor did not land where the validator expects");
@@ -228,7 +288,13 @@ contract OutputExecutionTest is Test {
     /// The strict posture a chain with a real proof system sets.
     function testResolvedOnlyValidatorWaitsForTheDefenderToWin() public {
         OPOutputsMerkleRootValidator strict = new OPOutputsMerkleRootValidator(
-            IDisputeGameFactory(address(factory)), GAME_TYPE, L2_CHAIN_ID, address(executor), 1 days, true
+            IDisputeGameFactory(address(factory)),
+            IOptimismPortal(address(portal)),
+            GAME_TYPE,
+            L2_CHAIN_ID,
+            address(executor),
+            1 days,
+            true
         );
         appendOutput(voucher(address(0xbeef), 1 ether));
         (uint256 unresolved, OutputRootProof memory proof, bytes[] memory slotProof) = propose(100, IN_PROGRESS);
@@ -287,5 +353,125 @@ contract OutputExecutionTest is Test {
 
         executor.executeOutput(voucher(address(alice), 1 ether), proofFor(index));
         assertEq(alice.received(), 1 ether);
+    }
+
+    function gameAt(uint256 gameIndex) internal view returns (IDisputeGame) {
+        return IDisputeGame(factory.games(gameIndex));
+    }
+
+    function expectBlocked(uint256 gameIndex) internal {
+        vm.expectRevert(
+            abi.encodeWithSelector(OPOutputsMerkleRootValidator.GameBlocked.selector, gameAt(gameIndex))
+        );
+    }
+
+    function expectRootNotValid() internal {
+        vm.expectRevert(
+            abi.encodeWithSelector(OutputExecutor.OutputsMerkleRootNotValid.selector, outputsRoot())
+        );
+    }
+
+    /// A proposal the guardian has blocked cannot be opened, by any of the ways
+    /// the guardian has of blocking one.
+    function testAcceptRejectsABlacklistedGame() public {
+        appendOutput(voucher(address(0xbeef), 1 ether));
+        (uint256 gameIndex, OutputRootProof memory proof, bytes[] memory slotProof) = propose(100, DEFENDER_WINS);
+        registry.blacklist(gameAt(gameIndex));
+        expectBlocked(gameIndex);
+        validator.accept(gameIndex, proof, slotProof);
+    }
+
+    function testAcceptRejectsARetiredGame() public {
+        appendOutput(voucher(address(0xbeef), 1 ether));
+        (uint256 gameIndex, OutputRootProof memory proof, bytes[] memory slotProof) = propose(100, DEFENDER_WINS);
+        registry.retireAll();
+        expectBlocked(gameIndex);
+        validator.accept(gameIndex, proof, slotProof);
+    }
+
+    function testAcceptRejectsAGameThatWasNotRespected() public {
+        appendOutput(voucher(address(0xbeef), 1 ether));
+        (uint256 gameIndex, OutputRootProof memory proof, bytes[] memory slotProof) = propose(100, DEFENDER_WINS);
+        registry.disrespect(gameAt(gameIndex));
+        expectBlocked(gameIndex);
+        validator.accept(gameIndex, proof, slotProof);
+    }
+
+    /// Accepting a proposal is permissionless and immediate, so the guardian
+    /// will usually act after it. The voucher must still not pay.
+    function testVoucherDoesNotExecuteOnceItsProposalIsBlacklisted() public {
+        Recipient alice = new Recipient();
+        uint256 index = appendOutput(voucher(address(alice), 1 ether));
+        (uint256 gameIndex, OutputRootProof memory proof, bytes[] memory slotProof) = propose(100, DEFENDER_WINS);
+        validator.accept(gameIndex, proof, slotProof);
+
+        registry.blacklist(gameAt(gameIndex));
+
+        assertEq(validator.getLastFinalizedMachineMerkleRoot(address(executor)), bytes32(0));
+        expectRootNotValid();
+        executor.executeOutput(voucher(address(alice), 1 ether), proofFor(index));
+        assertEq(alice.received(), 0);
+    }
+
+    /// A game accepted while in progress can still be lost.
+    function testVoucherDoesNotExecuteOnceItsProposalLoses() public {
+        uint256 index = appendOutput(voucher(address(0xbeef), 1 ether));
+        (uint256 gameIndex, OutputRootProof memory proof, bytes[] memory slotProof) = propose(100, IN_PROGRESS);
+        validator.accept(gameIndex, proof, slotProof);
+
+        MockGame(address(gameAt(gameIndex))).setStatus(CHALLENGER_WINS);
+
+        expectRootNotValid();
+        executor.executeOutput(voucher(address(0xbeef), 1 ether), proofFor(index));
+    }
+
+    /// Blocking a proposal does not strand the outputs in it: a good proposal
+    /// restores them, even one for an earlier block than the blocked one.
+    function testAnotherProposalReplacesABlockedOne() public {
+        Recipient alice = new Recipient();
+        uint256 index = appendOutput(voucher(address(alice), 1 ether));
+        (uint256 good, OutputRootProof memory goodProof, bytes[] memory goodSlot) = propose(100, DEFENDER_WINS);
+        (uint256 bad, OutputRootProof memory badProof, bytes[] memory badSlot) = propose(200, DEFENDER_WINS);
+        validator.accept(bad, badProof, badSlot);
+        registry.blacklist(gameAt(bad));
+
+        validator.accept(good, goodProof, goodSlot);
+
+        assertEq(validator.getLastFinalizedMachineMerkleRoot(address(executor)), goodProof.stateRoot);
+        executor.executeOutput(voucher(address(alice), 1 ether), proofFor(index));
+        assertEq(alice.received(), 1 ether);
+    }
+
+    /// A pause stops vouchers while it lasts, and accepted proposals count again
+    /// afterwards without being accepted again.
+    function testPauseStopsVouchersUntilItIsLifted() public {
+        Recipient alice = new Recipient();
+        uint256 index = appendOutput(voucher(address(alice), 1 ether));
+        (uint256 gameIndex, OutputRootProof memory proof, bytes[] memory slotProof) = propose(100, DEFENDER_WINS);
+        validator.accept(gameIndex, proof, slotProof);
+
+        registry.setPaused(true);
+        expectBlocked(gameIndex);
+        validator.accept(gameIndex, proof, slotProof);
+        expectRootNotValid();
+        executor.executeOutput(voucher(address(alice), 1 ether), proofFor(index));
+
+        registry.setPaused(false);
+        executor.executeOutput(voucher(address(alice), 1 ether), proofFor(index));
+        assertEq(alice.received(), 1 ether);
+    }
+
+    /// An OP upgrade can move the portal to a new registry, and the guardian
+    /// acts on whichever one the portal uses.
+    function testValidatorFollowsThePortalToANewRegistry() public {
+        appendOutput(voucher(address(0xbeef), 1 ether));
+        (uint256 gameIndex, OutputRootProof memory proof, bytes[] memory slotProof) = propose(100, DEFENDER_WINS);
+        validator.accept(gameIndex, proof, slotProof);
+
+        MockRegistry next = new MockRegistry();
+        portal.migrate(next);
+        assertTrue(validator.isOutputsMerkleRootValid(address(executor), outputsRoot()));
+        next.blacklist(gameAt(gameIndex));
+        assertFalse(validator.isOutputsMerkleRootValid(address(executor), outputsRoot()));
     }
 }

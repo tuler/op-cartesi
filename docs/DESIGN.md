@@ -364,7 +364,7 @@ The shim decodes the guest's `EvmLog` notices into real receipt logs — the gue
 
 ### What is still assumed
 
-Proposals go into the permissioned game and nothing can dispute them, so the validator's `requireDefenderWins` is false on the devnet and its `maturityDelay` is zero. Those are constructor arguments rather than hidden assumptions: a chain with a real proof system sets both, and the same contract then waits for a resolved game past the dispute window. (Both, because the resolved check alone means nothing for the permissioned super root game: it is created already resolved for the defender.) That proof system is §8, and it is the only thing between this and a trust-minimised bridge.
+Proposals go into the permissioned game and nothing can dispute them, so the validator's `requireDefenderWins` is false on the devnet and its `maturityDelay` is zero. Those are constructor arguments rather than hidden assumptions: a chain with a real proof system sets both, and the same contract then waits for a resolved game past the dispute window. (Both, because the resolved check alone means nothing for the permissioned super root game: it is created already resolved for the defender.) What stops a wrong proposal until then is the guardian: the validator asks the portal's `AnchorStateRegistry` whether a game still stands, when it is accepted and again at every execution, so a blacklisted or retired proposal pays no voucher and a pause stops them all. That only helps before a voucher is paid, which is what a nonzero `maturityDelay` buys. The proof system is §8, and it is the only thing between this and a trust-minimised bridge.
 
 ---
 

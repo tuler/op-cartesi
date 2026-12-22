@@ -60,7 +60,7 @@ never reads an InputBox, so the machine cannot have credited such a deposit.
 |---|---|
 | `src/OPOutputsMerkleRootValidator.sol` | Opens the output root an OP proposal claims for this chain and reports the Cartesi outputs root inside it. Implements Cartesi's `IOutputsMerkleRootValidator`, which is the one question an `Application` asks before executing an output. |
 | `src/OutputExecutor.sol` | A reduced stand-in for Cartesi's `Application`: proves an output against an accepted root with Cartesi's own `LibOutputValidityProof` and runs it. Also the contract that holds the bridged assets. |
-| `src/interfaces/` | The one OP surface used: `IDisputeGame`/`IDisputeGameFactory` (the proposals). An interface rather than a dependency on the monorepo, which is not consumable as a library. |
+| `src/interfaces/` | The OP surface used: `IDisputeGame`/`IDisputeGameFactory` (the proposals) and `IOptimismPortal`/`IAnchorStateRegistry` (whether a proposal still stands). Interfaces rather than a dependency on the monorepo, which is not consumable as a library. |
 
 Nothing here forks or modifies an OP contract, and nothing here bridges:
 ether and ERC-20 go through the stock `OptimismPortal` and
@@ -88,3 +88,18 @@ game type 5 and never disputed — there is no fault proof VM that can execute a
 Cartesi Machine. Requiring the defender to have won would add nothing there: that
 game is created already resolved in the defender's favour. A chain with a real proof system sets both, and nothing else
 about these contracts changes.
+
+What stops a wrong proposal is therefore the guardian, and a voucher respects it
+the way an ether or ERC-20 withdrawal does. The validator asks the portal's own
+`AnchorStateRegistry` whether a game is proper and respected, so a proposal that
+the guardian has blacklisted or retired is refused, and a pause stops every
+voucher while it lasts. It asks when a proposal is accepted and again whenever
+an output is executed, because anyone can accept a proposal the moment it is
+made and the guardian will usually act after that. Outputs caught in a blocked
+proposal are not lost: `accept` any proposal that stands and they execute.
+
+The guardian can only stop what has not been paid yet. With `maturityDelay` at
+zero a voucher can be executed in the same block as its proposal, so a chain
+that relies on its guardian has to set a delay long enough for one to act. Ether
+and ERC-20 withdrawals have theirs from OP: the portal waits out the registry's
+finality delay, which these contracts do not read.

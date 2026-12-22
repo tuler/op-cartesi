@@ -182,9 +182,10 @@ defaults are the honest posture for a chain nothing can dispute — a maturity
 delay guarding a game nobody can challenge is theatre. On mainnet they are still
 the *technically* honest values and they are nevertheless unacceptable as
 product defaults, because a nonzero air gap is what gives a human the chance to
-intervene when the trusted proposer is wrong. §9 returns to this. Add source
-verification while we are here; an unverified bridge contract on mainnet is not
-a serious offering.
+intervene when the trusted proposer is wrong. The validator refuses a proposal
+the guardian has blocked, so the delay is the time the guardian has to act. §9
+returns to this. Add source verification while we are here; an unverified bridge
+contract on mainnet is not a serious offering.
 
 **Anchoring has to survive reorgs.** `devnet/lib/genesis.ts` reads back the L1
 block the deployment recorded, compares hashes, and dies with *"the L1 reorged;
@@ -377,8 +378,8 @@ shared by every settlement track and none of them is currently met.
 
 For a mainnet tier this means, concretely: an explicit Stage-0-style trust
 disclosure published with the chain; a guardian that can pause; a real
-`maturityDelay` on `OutputExecutor` so there is an air gap in which a human can
-act; and `requireDefenderWins` set once there is a game whose resolution means
+`maturityDelay` on `OPOutputsMerkleRootValidator` so there is an air gap in
+which a human can act; and `requireDefenderWins` set once there is a game whose resolution means
 something. The first three are available today and should be mandatory on
 mainnet regardless of the fourth.
 
