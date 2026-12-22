@@ -8,47 +8,6 @@
         "@biomejs/biome": "2.5.8",
       },
     },
-    "abi-drive/js": {
-      "name": "@op-cartesi/abis",
-      "version": "0.0.0",
-      "dependencies": {
-        "@op-cartesi/accounts": "workspace:*",
-        "viem": "^2.58.15",
-      },
-      "devDependencies": {
-        "@types/node": "^26.2.0",
-        "typescript": "^7.0.2",
-        "vitest": "^4.1.10",
-      },
-    },
-    "accounts-drive/js": {
-      "name": "@op-cartesi/accounts",
-      "version": "0.1.0",
-      "dependencies": {
-        "@noble/hashes": "^2.2.0",
-      },
-      "devDependencies": {
-        "@types/node": "^26.2.0",
-        "tsdown": "^0.22.14",
-        "typescript": "^7.0.2",
-      },
-    },
-    "app": {
-      "name": "@op-cartesi/app",
-      "version": "0.0.0",
-      "dependencies": {
-        "@cartesi/rollup": "beta",
-        "@op-cartesi/abis": "workspace:*",
-        "@op-cartesi/accounts": "workspace:*",
-        "@op-cartesi/evm": "workspace:*",
-        "viem": "^2.58.15",
-      },
-      "devDependencies": {
-        "@types/node": "^26.2.0",
-        "typescript": "^7.0.2",
-        "vitest": "^4.1.10",
-      },
-    },
     "demo": {
       "name": "demo",
       "version": "0.0.0",
@@ -74,7 +33,48 @@
         "typescript": "^7.0.2",
       },
     },
-    "evm-compat/js": {
+    "guest/ts": {
+      "name": "@op-cartesi/app",
+      "version": "0.0.0",
+      "dependencies": {
+        "@cartesi/rollup": "beta",
+        "@op-cartesi/abis": "workspace:*",
+        "@op-cartesi/accounts": "workspace:*",
+        "@op-cartesi/evm": "workspace:*",
+        "viem": "^2.58.15",
+      },
+      "devDependencies": {
+        "@types/node": "^26.2.0",
+        "typescript": "^7.0.2",
+        "vitest": "^4.1.10",
+      },
+    },
+    "lib/abi-drive/js": {
+      "name": "@op-cartesi/abis",
+      "version": "0.0.0",
+      "dependencies": {
+        "@op-cartesi/accounts": "workspace:*",
+        "viem": "^2.58.15",
+      },
+      "devDependencies": {
+        "@types/node": "^26.2.0",
+        "typescript": "^7.0.2",
+        "vitest": "^4.1.10",
+      },
+    },
+    "lib/accounts-drive/js": {
+      "name": "@op-cartesi/accounts",
+      "version": "0.1.0",
+      "dependencies": {
+        "@noble/hashes": "^2.2.0",
+      },
+      "devDependencies": {
+        "@types/node": "^26.2.0",
+        "tsdown": "^0.22.14",
+        "typescript": "^7.0.2",
+      },
+    },
+    "lib/evm-compat/js": {
       "name": "@op-cartesi/evm",
       "version": "0.0.0",
       "dependencies": {
@@ -188,13 +188,13 @@
 
     "@noble/post-quantum": ["@noble/post-quantum@0.4.1", "", { "dependencies": { "@noble/hashes": "1.8.0" } }, "sha512-TRXjvnY9jAFNWbxOx+pKt21BNsCEWKFjMbIKwdx9CQXBudDanpY20EfOcooV7DIsRS/+Mf8D8utpUPjfGrQ8fA=="],
 
-    "@op-cartesi/abis": ["@op-cartesi/abis@workspace:abi-drive/js"],
+    "@op-cartesi/abis": ["@op-cartesi/abis@workspace:lib/abi-drive/js"],
 
-    "@op-cartesi/accounts": ["@op-cartesi/accounts@workspace:accounts-drive/js"],
+    "@op-cartesi/accounts": ["@op-cartesi/accounts@workspace:lib/accounts-drive/js"],
 
-    "@op-cartesi/app": ["@op-cartesi/app@workspace:app"],
+    "@op-cartesi/app": ["@op-cartesi/app@workspace:guest/ts"],
 
-    "@op-cartesi/evm": ["@op-cartesi/evm@workspace:evm-compat/js"],
+    "@op-cartesi/evm": ["@op-cartesi/evm@workspace:lib/evm-compat/js"],
 
     "@op-cartesi/scripts": ["@op-cartesi/scripts@workspace:scripts"],
 
