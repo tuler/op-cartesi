@@ -23,7 +23,7 @@ ARG MACHINE_IMAGE=cartesi/machine-emulator:0.23.0
 ARG BUN_IMAGE=oven/bun:1.3
 ARG GO_IMAGE=golang:1.25-trixie
 ARG FOUNDRY_IMAGE=ghcr.io/foundry-rs/foundry:v1.3.0
-ARG OP_DEPLOYER_IMAGE=us-docker.pkg.dev/oplabs-tools-artifacts/images/op-deployer:v0.7.1
+ARG OP_DEPLOYER_IMAGE=us-docker.pkg.dev/oplabs-tools-artifacts/images/op-deployer:v0.10.2
 
 ################################################################################
 # The engine, built once and copied into both images.
@@ -64,11 +64,12 @@ USER cartesi
 # tools: the deploy and configuration steps.
 FROM ${BUN_IMAGE} AS tools
 
-# op-deployer is a static Go binary, so it travels; forge and cast come from
-# foundry's own image rather than from an installer, which pins them to a tag
-# instead of to whatever the installer resolves today.
+# op-deployer deploys by running forge, and only the exact version it was built
+# against: finding another on PATH, it downloads its own. Its image carries that
+# forge, so it is taken from there. Both are static binaries, so they travel.
+# cast comes from foundry's own image, which pins it to a tag.
 COPY --from=op-deployer /usr/local/bin/op-deployer /usr/local/bin/op-deployer
-COPY --from=foundry /usr/local/bin/forge /usr/local/bin/forge
+COPY --from=op-deployer /usr/local/bin/forge /usr/local/bin/forge
 COPY --from=foundry /usr/local/bin/cast /usr/local/bin/cast
 COPY --from=go-build /out/op-cartesi /usr/local/bin/op-cartesi
 # Otherwise lib/opcartesi.ts falls back to `go run`, and there is no Go here.

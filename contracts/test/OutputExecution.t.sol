@@ -17,16 +17,26 @@ import {OutputExecutor} from "../src/OutputExecutor.sol";
 
 /// @notice A dispute game with settable fields, standing in for OP's.
 contract MockGame {
-    bytes32 public rootClaim;
-    uint256 public l2BlockNumber;
+    uint256 internal immutable chainId;
+    bytes32 internal immutable outputRoot;
+    uint256 public l2SequenceNumber;
     uint8 public status;
     uint64 public createdAt;
 
-    constructor(bytes32 claim, uint256 block_, uint8 status_) {
-        rootClaim = claim;
-        l2BlockNumber = block_;
+    error UnknownChainId();
+
+    constructor(uint256 chainId_, bytes32 outputRoot_, uint256 l2SequenceNumber_, uint8 status_) {
+        chainId = chainId_;
+        outputRoot = outputRoot_;
+        l2SequenceNumber = l2SequenceNumber_;
         status = status_;
         createdAt = uint64(block.timestamp);
+    }
+
+    /// @dev Reverts for a chain the super root does not cover, as OP's does.
+    function rootClaimByChainId(uint256 chainId_) external view returns (bytes32) {
+        if (chainId_ != chainId) revert UnknownChainId();
+        return outputRoot;
     }
 }
 
@@ -63,7 +73,8 @@ contract Recipient {
 contract OutputExecutionTest is Test {
     using OutputTree for bytes32[];
 
-    uint32 constant GAME_TYPE = 1;
+    uint32 constant GAME_TYPE = 5;
+    uint256 constant L2_CHAIN_ID = 901;
     uint8 constant IN_PROGRESS = 0;
     uint8 constant CHALLENGER_WINS = 1;
     uint8 constant DEFENDER_WINS = 2;
@@ -78,7 +89,7 @@ contract OutputExecutionTest is Test {
         factory = new MockFactory(GAME_TYPE);
         address predicted = vm.computeCreateAddress(address(this), vm.getNonce(address(this)) + 1);
         validator = new OPOutputsMerkleRootValidator(
-            IDisputeGameFactory(address(factory)), GAME_TYPE, predicted, 0, false
+            IDisputeGameFactory(address(factory)), GAME_TYPE, L2_CHAIN_ID, predicted, 0, false
         );
         executor = new OutputExecutor(validator);
         assertEq(address(executor), predicted, "executor did not land where the validator expects");
@@ -111,6 +122,13 @@ contract OutputExecutionTest is Test {
         internal
         returns (uint256, OutputRootProof memory, bytes[] memory)
     {
+        return proposeFor(L2_CHAIN_ID, l2Block, status);
+    }
+
+    function proposeFor(uint256 chainId, uint256 l2Block, uint8 status)
+        internal
+        returns (uint256, OutputRootProof memory, bytes[] memory)
+    {
         (bytes32 trieRoot, bytes[] memory slotProof) = PasserTrieFixture.outputsOnlyTrie(outputsRoot());
         OutputRootProof memory proof = OutputRootProof({
             version: bytes32(0),
@@ -123,7 +141,7 @@ contract OutputExecutionTest is Test {
                 proof.version, proof.stateRoot, proof.messagePasserStorageRoot, proof.latestBlockhash
             )
         );
-        MockGame game = new MockGame(claim, l2Block, status);
+        MockGame game = new MockGame(chainId, claim, l2Block, status);
         return (factory.add(address(game)), proof, slotProof);
     }
 
@@ -189,6 +207,16 @@ contract OutputExecutionTest is Test {
         validator.accept(gameIndex, proof, slotProof);
     }
 
+    /// A super root covers a set of chains, and only this chain's output root in
+    /// it says anything about this chain's outputs.
+    function testAcceptRejectsAProposalForAnotherChain() public {
+        appendOutput(voucher(address(0xbeef), 1 ether));
+        (uint256 gameIndex, OutputRootProof memory proof, bytes[] memory slotProof) =
+            proposeFor(L2_CHAIN_ID + 1, 100, DEFENDER_WINS);
+        vm.expectRevert(MockGame.UnknownChainId.selector);
+        validator.accept(gameIndex, proof, slotProof);
+    }
+
     /// A challenged game is never a source of truth, whatever the posture.
     function testAcceptRejectsAChallengedGame() public {
         appendOutput(voucher(address(0xbeef), 1 ether));
@@ -200,7 +228,7 @@ contract OutputExecutionTest is Test {
     /// The strict posture a chain with a real proof system sets.
     function testResolvedOnlyValidatorWaitsForTheDefenderToWin() public {
         OPOutputsMerkleRootValidator strict = new OPOutputsMerkleRootValidator(
-            IDisputeGameFactory(address(factory)), GAME_TYPE, address(executor), 1 days, true
+            IDisputeGameFactory(address(factory)), GAME_TYPE, L2_CHAIN_ID, address(executor), 1 days, true
         );
         appendOutput(voucher(address(0xbeef), 1 ether));
         (uint256 unresolved, OutputRootProof memory proof, bytes[] memory slotProof) = propose(100, IN_PROGRESS);

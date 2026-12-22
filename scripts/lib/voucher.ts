@@ -1,19 +1,22 @@
 // The second half of every withdrawal, and the same half whatever is being
 // withdrawn: the guest decides what the call is; this only proves the
 // machine really emitted it. Wait for a proposal covering the voucher's
-// block, open that proposal's root claim, take the outputs root out of it,
+// block, open the output root it claims, take the outputs root out of it,
 // and hand Cartesi's own verifier a proof against it.
 
 import { config } from "devnet/env";
 import { l1Public, l1Wallet, l2Public } from "devnet/wallet";
-import { type Address, type Hex, parseAbi } from "viem";
+import { type Hex, parseAbi } from "viem";
+import { getL2BlockNumberAtTimestamp } from "viem/op-stack";
 
 const factoryAbi = parseAbi([
     "function gameCount() view returns (uint256)",
     "function gameAtIndex(uint256 index) view returns (uint32, uint64, address)",
 ]);
 
-const gameAbi = parseAbi(["function l2BlockNumber() view returns (uint256)"]);
+// A super root covers chains with different block times, so what a game
+// proposes is indexed by L2 timestamp and not by block number.
+const gameAbi = parseAbi(["function l2SequenceNumber() view returns (uint256)"]);
 
 const validatorAbi = parseAbi([
     "function accept(uint256 gameIndex, (bytes32,bytes32,bytes32,bytes32) claim, bytes[] outputsRootProof)",
@@ -43,14 +46,14 @@ export async function executeVoucher(txHash: Hex): Promise<bigint> {
     if (!first) throw new Error("the transaction emitted no provable output");
     const index = BigInt(first.index);
     const outBlock = receipt.blockNumber;
+    const { timestamp: outTimestamp } = await l2.getBlock({ blockNumber: outBlock });
     console.error(`  voucher is output ${index}, in L2 block ${outBlock}`);
 
-    // 2. Wait for a proposal whose L2 block is at or past the voucher's.
+    // 2. Wait for a proposal at or past the voucher's block.
     console.error(`  waiting for a proposal covering L2 block ${outBlock}`);
     let gameIndex = -1n;
-    let game: Address | undefined;
-    let proposedBlock = 0n;
-    for (;;) {
+    let proposedTimestamp = 0n;
+    while (gameIndex < 0n) {
         const count = await l1.readContract({
             address: factory,
             abi: factoryAbi,
@@ -63,21 +66,20 @@ export async function executeVoucher(txHash: Hex): Promise<bigint> {
                 functionName: "gameAtIndex",
                 args: [i],
             });
-            const block = await l1.readContract({
+            const timestamp = await l1.readContract({
                 address: proxy,
                 abi: gameAbi,
-                functionName: "l2BlockNumber",
+                functionName: "l2SequenceNumber",
             });
-            if (block >= outBlock) {
+            if (timestamp >= outTimestamp) {
                 gameIndex = i;
-                game = proxy;
-                proposedBlock = block;
+                proposedTimestamp = timestamp;
                 break;
             }
         }
-        if (game) break;
-        await sleep(4_000);
+        if (gameIndex < 0n) await sleep(4_000);
     }
+    const proposedBlock = await getL2BlockNumberAtTimestamp(l2, { timestamp: proposedTimestamp });
     console.error(`  game ${gameIndex} proposes L2 block ${proposedBlock}`);
 
     // 3. The proof against that block — which also carries the storage
@@ -85,7 +87,7 @@ export async function executeVoucher(txHash: Hex): Promise<bigint> {
     //    to the Cartesi outputs root at its reserved slot.
     const proof = await l2.getOutputProof({ index, blockNumber: proposedBlock });
 
-    // 4. Open that proposal's root claim on L1. The four words are the
+    // 4. Open the output root it claims on L1. The four words are the
     //    preimage op-node hashed; the third is the withdrawal trie root, and
     //    the storage proof opens the outputs root out of it.
     const block = await l2.getBlock({ blockNumber: proposedBlock });

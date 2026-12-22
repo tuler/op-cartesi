@@ -279,11 +279,11 @@ export function addresses() {
             "0xc751000000000000000000000000000000000002",
         ),
         disputeGameFactory: opt("DISPUTE_GAME_FACTORY_ADDRESS"),
-        // op-deployer registers only the permissioned game (type 1), which is
-        // the right one here: there is no fault proof VM that can execute a
+        // op-deployer registers only the permissioned game (type 5, which
+        // proposes super roots), which is the right one here: there is no fault proof VM that can execute a
         // Cartesi Machine, so proposals are made by a trusted proposer and
         // never disputed. That is how OP chains launch.
-        disputeGameType: value("DISPUTE_GAME_TYPE", "1"),
+        disputeGameType: value("DISPUTE_GAME_TYPE", "5"),
         outputsValidator: opt("OUTPUTS_VALIDATOR_ADDRESS"),
         outputExecutor: opt("OUTPUT_EXECUTOR_ADDRESS"),
         l1StandardBridge: opt("L1_STANDARD_BRIDGE_ADDRESS"),

@@ -20,6 +20,7 @@ contract DeployOutputs is Script {
     function run() external {
         address factory = vm.envAddress("DISPUTE_GAME_FACTORY_ADDRESS");
         uint32 gameType = uint32(vm.envUint("DISPUTE_GAME_TYPE"));
+        uint256 l2ChainId = vm.envUint("L2_CHAIN_ID");
         uint256 maturityDelay = vm.envOr("OUTPUT_MATURITY_DELAY", uint256(0));
         bool requireResolved = vm.envOr("OUTPUT_REQUIRE_RESOLVED", false);
 
@@ -28,7 +29,7 @@ contract DeployOutputs is Script {
         address predictedExecutor = vm.computeCreateAddress(deployer, vm.getNonce(deployer) + 1);
 
         OPOutputsMerkleRootValidator validator = new OPOutputsMerkleRootValidator(
-            IDisputeGameFactory(factory), gameType, predictedExecutor, maturityDelay, requireResolved
+            IDisputeGameFactory(factory), gameType, l2ChainId, predictedExecutor, maturityDelay, requireResolved
         );
         OutputExecutor executor = new OutputExecutor(validator);
         require(address(executor) == predictedExecutor, "executor address prediction failed");

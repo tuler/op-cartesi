@@ -146,6 +146,12 @@ export async function deployL1(): Promise<void> {
             config.l1Rpc,
             "--private-key",
             a.deployerKey,
+            // The suite includes a ZK dispute game, whose SP1 verifier
+            // op-deployer knows only for public L1s. The mock accepts any
+            // proof, which is safe only because no ZK game is registered.
+            "--deploy-mock-sp1-verifier",
+            // There is no block explorer to verify the contracts on.
+            "--no-verify",
         ),
     );
     if (applied.code !== 0) die(`op-deployer apply exited ${applied.code}`);

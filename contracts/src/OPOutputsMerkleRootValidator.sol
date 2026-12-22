@@ -8,7 +8,7 @@ import {IDisputeGame, IDisputeGameFactory} from "./interfaces/IDisputeGame.sol";
 import {SecureMerkleTrie} from "./vendor/optimism/SecureMerkleTrie.sol";
 import {RLPReader} from "./vendor/optimism/RLPReader.sol";
 
-/// @notice OP's OutputRootProof, the preimage of the root claim a proposal
+/// @notice OP's OutputRootProof, the preimage of the output root a proposal
 /// records on L1. Verbatim from the OP Stack's Types.sol, because the hash has
 /// to match what op-node computed.
 struct OutputRootProof {
@@ -25,7 +25,7 @@ struct OutputRootProof {
 /// This is the whole bridge between the two settlement models, and it is small
 /// for a reason. A Cartesi `Application` asks one question before executing a
 /// voucher — `isOutputsMerkleRootValid` — and an OP proposal already commits to
-/// the answer: op-node builds its root claim as
+/// the answer: it claims an output root for this chain, which op-node builds as
 ///
 ///     keccak256(version ‖ stateRoot ‖ messagePasserStorageRoot ‖ blockHash)
 ///
@@ -61,6 +61,8 @@ contract OPOutputsMerkleRootValidator is IOutputsMerkleRootValidator {
     /// @notice Only games of this type are read. A chain that later registers a
     /// Cartesi-native game type points a new validator at it.
     uint32 public immutable gameType;
+    /// @notice The L2 chain whose output root is read out of a proposal.
+    uint256 public immutable l2ChainId;
     /// @notice The application whose outputs these are. One validator serves
     /// one application, which is what makes the appContract argument of
     /// isOutputsMerkleRootValid answerable.
@@ -75,21 +77,25 @@ contract OPOutputsMerkleRootValidator is IOutputsMerkleRootValidator {
     /// already runs under, made explicit in a constructor argument rather than
     /// hidden. True is what a chain with a real proof system sets, and then
     /// maturityDelay should cover the dispute window.
+    ///
+    /// It adds nothing for OP's super permissioned game (type 5), which is
+    /// created already resolved for the defender.
     bool public immutable requireDefenderWins;
 
-    /// @notice An outputs root, and the L2 block whose proposal established it.
-    mapping(bytes32 => uint256) public acceptedAtL2Block;
+    /// @notice An outputs root, and the L2 sequence number of the proposal that
+    /// established it: a timestamp or a block number, as the game type has it.
+    mapping(bytes32 => uint256) public acceptedAtL2SequenceNumber;
     /// @notice The machine root of the highest proposal accepted so far, and
-    /// that proposal's L2 block.
+    /// that proposal's L2 sequence number.
     ///
     /// This costs nothing to keep: OP's output root already commits to the
     /// machine's Merkle root in the same preimage as the outputs root, so
     /// opening a claim yields both of the fields Cartesi's interface asks for.
     bytes32 internal lastFinalizedMachineRoot;
-    uint256 internal lastFinalizedL2Block;
+    uint256 internal lastFinalizedL2SequenceNumber;
 
     event OutputsMerkleRootAccepted(
-        bytes32 indexed outputsMerkleRoot, uint256 indexed gameIndex, uint256 l2BlockNumber
+        bytes32 indexed outputsMerkleRoot, uint256 indexed gameIndex, uint256 l2SequenceNumber
     );
 
     error WrongGameType(uint32 got, uint32 want);
@@ -102,12 +108,14 @@ contract OPOutputsMerkleRootValidator is IOutputsMerkleRootValidator {
     constructor(
         IDisputeGameFactory factory_,
         uint32 gameType_,
+        uint256 l2ChainId_,
         address appContract_,
         uint256 maturityDelay_,
         bool requireDefenderWins_
     ) {
         factory = factory_;
         gameType = gameType_;
+        l2ChainId = l2ChainId_;
         appContract = appContract_;
         maturityDelay = maturityDelay_;
         requireDefenderWins = requireDefenderWins_;
@@ -144,7 +152,7 @@ contract OPOutputsMerkleRootValidator is IOutputsMerkleRootValidator {
                 proof.version, proof.stateRoot, proof.messagePasserStorageRoot, proof.latestBlockhash
             )
         );
-        bytes32 claimed = game.rootClaim();
+        bytes32 claimed = game.rootClaimByChainId(l2ChainId);
         if (computed != claimed) revert ProofDoesNotMatchClaim(computed, claimed);
 
         // The withdrawalsRoot is the message passer trie; the outputs root
@@ -154,17 +162,17 @@ contract OPOutputsMerkleRootValidator is IOutputsMerkleRootValidator {
 
         // The outputs tree is cumulative over the chain, so a later proposal
         // establishes a superset of what an earlier one did. Keeping the
-        // highest block an outputs root was seen at makes that visible without
+        // highest proposal an outputs root was seen at makes that visible without
         // changing the answer.
-        uint256 l2Block = game.l2BlockNumber();
-        if (l2Block > acceptedAtL2Block[outputsMerkleRoot]) {
-            acceptedAtL2Block[outputsMerkleRoot] = l2Block;
+        uint256 l2SequenceNumber = game.l2SequenceNumber();
+        if (l2SequenceNumber > acceptedAtL2SequenceNumber[outputsMerkleRoot]) {
+            acceptedAtL2SequenceNumber[outputsMerkleRoot] = l2SequenceNumber;
         }
-        if (l2Block > lastFinalizedL2Block) {
-            lastFinalizedL2Block = l2Block;
+        if (l2SequenceNumber > lastFinalizedL2SequenceNumber) {
+            lastFinalizedL2SequenceNumber = l2SequenceNumber;
             lastFinalizedMachineRoot = proof.stateRoot;
         }
-        emit OutputsMerkleRootAccepted(outputsMerkleRoot, gameIndex, l2Block);
+        emit OutputsMerkleRootAccepted(outputsMerkleRoot, gameIndex, l2SequenceNumber);
     }
 
     /// @notice Read the outputs root out of the withdrawal trie: a storage
@@ -192,7 +200,7 @@ contract OPOutputsMerkleRootValidator is IOutputsMerkleRootValidator {
         override
         returns (bool)
     {
-        return appContract_ == appContract && acceptedAtL2Block[outputsMerkleRoot] != 0;
+        return appContract_ == appContract && acceptedAtL2SequenceNumber[outputsMerkleRoot] != 0;
     }
 
     /// @inheritdoc IOutputsMerkleRootValidator

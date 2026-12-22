@@ -15,7 +15,7 @@
         "./package.json": "./package.json"
     },
     "dependencies": {
-        "viem": "^2.55.18"
+        "viem": "^2.58.15"
     },
     "devDependencies": {
         "@types/node": "^26.2.0",

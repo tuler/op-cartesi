@@ -5,7 +5,7 @@
 //   bun scripts/execute-voucher.ts <L2 tx hash>
 //
 // Prints the executed output's chain-wide index on stdout. The mechanics —
-// find the output, wait for a proposal, open its root claim, prove and
+// find the output, wait for a proposal, open its output root, prove and
 // execute — live in lib/voucher.ts, shared with the withdraw scripts.
 
 import { usage } from "devnet/env";

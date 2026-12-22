@@ -222,7 +222,7 @@ resumed rather than begun again.
 op-batcher, op-proposer — pinned, reproducible, and versioned as a *set*, since
 the emulator version is part of the chain's identity and the OP tool versions
 determine which Engine API methods are called. The repository has run against
-op-node v1.19.3 and op-batcher v1.16.11; a service needs to know which chain is
+op-node v1.22.0 and op-batcher v1.19.1; a service needs to know which chain is
 on which set and to be able to move one without moving all.
 
 **Orchestration.** One compose project is a laptop's stack: excellent for
