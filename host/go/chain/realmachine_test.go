@@ -20,7 +20,7 @@ import (
 // milestone the whole shim exists for. They are skipped unless a stored
 // machine is provided:
 //
-//	OP_CARTESI_TEST_SNAPSHOT=/path/to/stored/machine go test ./chain/
+//	OP_CARTESI_TEST_SNAPSHOT=/path/to/stored/machine go test ./host/go/chain/
 //
 // The snapshot's guest must consume Cartesi EvmAdvance inputs, which is what a
 // stock guest-tools rootfs does.

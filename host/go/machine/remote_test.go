@@ -20,7 +20,7 @@ import (
 // wire format in jsonrpc.go is pinned to an emulator release rather than
 // assumed. They are skipped unless a machine snapshot is provided:
 //
-//	OP_CARTESI_TEST_SNAPSHOT=/path/to/stored/machine go test ./machine/
+//	OP_CARTESI_TEST_SNAPSHOT=/path/to/stored/machine go test ./host/go/machine/
 //
 // The snapshot must be a rolling template — a machine whose guest consumes
 // CMIO inputs — stored by `cartesi-machine --store=<dir>`.

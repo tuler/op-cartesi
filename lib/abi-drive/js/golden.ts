@@ -1,6 +1,6 @@
 // Writes ../go/testdata/golden-v1.bin with this (reference) writer, so the
 // Go reader's golden test proves both languages read the same bytes.
-// Regenerate with `bun abi-drive/js/golden.ts` from the repo root after any
+// Regenerate with `bun lib/abi-drive/js/golden.ts` from the repo root after any
 // deliberate format change — never casually: the format is consensus.
 
 import { writeFileSync } from "node:fs";

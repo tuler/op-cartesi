@@ -4,7 +4,7 @@
 # ../testdata/golden.json (via test/gen_golden.py, python3 stdlib only),
 # builds the test binary, and runs it.
 #
-# Paths are relative to this directory; run as `make -C accounts-drive/c test`
+# Paths are relative to this directory; run as `make -C lib/accounts-drive/c test`
 # or from within it.
 
 CC ?= cc

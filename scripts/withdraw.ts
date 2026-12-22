@@ -6,7 +6,7 @@
 //   bun scripts/withdraw.ts <recipient> <wei>
 //
 // buildInitiateWithdrawal + initiateWithdrawal send the L2 transaction to
-// the L2ToL1MessagePasser predeploy, which the routed guest of `app/`
+// the L2ToL1MessagePasser predeploy, which the routed guest of `guest/ts`
 // serves: it burns the value and emits the OP Withdrawal message whose hash
 // enters the block's withdrawal trie — the header's withdrawalsRoot, the
 // messagePasserStorageRoot of the output root op-proposer submits. The

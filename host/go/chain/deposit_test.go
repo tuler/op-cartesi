@@ -18,7 +18,7 @@ import (
 // accounts drive and routes every input by its `to` address:
 //
 //	./scripts/build-snapshot.ts
-//	OP_CARTESI_TEST_LEDGER_SNAPSHOT=./demo/.cartesi/image go test ./chain/
+//	OP_CARTESI_TEST_LEDGER_SNAPSHOT=$PWD/.cartesi/image go test ./host/go/chain/
 //
 // It is separate from OP_CARTESI_TEST_SNAPSHOT because the other real-machine
 // tests only need a guest that consumes inputs, while these need one that

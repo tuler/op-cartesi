@@ -1,7 +1,7 @@
 -- accounts_drive.lua — Cartesi Accounts Drive Format v1, pure Lua 5.4.
 --
 -- Implements docs/ACCOUNTS-DRIVE-SPEC.md, byte-for-byte compatible with the
--- Go reference implementation (accounts-drive/go). Pure Lua 5.4, standard
+-- Go reference implementation (lib/accounts-drive/go). Pure Lua 5.4, standard
 -- library only: native 64-bit integers, bit operators and string.pack/unpack
 -- carry the whole format, including Keccak-256.
 --

@@ -102,7 +102,7 @@ func TestOpenRefusesForeignBytes(t *testing.T) {
 }
 
 // The golden image is written by the TypeScript reference writer
-// (abi-drive/js/golden.ts): reading it here is what pins host and guest to
+// (lib/abi-drive/js/golden.ts): reading it here is what pins host and guest to
 // the same bytes.
 func TestGoldenImageFromTypeScript(t *testing.T) {
 	b, err := os.ReadFile("testdata/golden-v1.bin")

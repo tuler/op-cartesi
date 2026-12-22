@@ -6,7 +6,7 @@
 // read it from a stored snapshot (or a parked machine's memory) exactly the
 // way it reads balances from the accounts drive.
 //
-// The package mirrors accounts-drive/go: byte-level access goes through the
+// The package mirrors lib/accounts-drive/go: byte-level access goes through the
 // same Store abstraction, addresses are plain [20]byte, and the writer half
 // exists for tests and host-side authoring.
 package abidrive

@@ -40,7 +40,7 @@ be the whole workspace anyway — which the CLI already defaults to, so the root
 drive says only `dockerfile = "demo/Dockerfile"`, pointing back at this
 directory.
 
-The runtime's tests live with the runtime (`app`, `lib/abi-drive/js`):
+The runtime's tests live with the runtime (`guest/ts`, `lib/abi-drive/js`):
 `bun run test` at the repo root runs them all.
 
 That `cartesi.toml` declares three drives: root, the accounts drive (raw, 1 MiB)

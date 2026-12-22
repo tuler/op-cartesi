@@ -1,8 +1,8 @@
 /*
  * accounts_drive.c — Cartesi Accounts Drive Format v1, pure C99.
  *
- * Behavior mirrors the Go reference implementation (accounts-drive/go)
- * exactly; the shared golden vectors (accounts-drive/testdata/golden.json)
+ * Behavior mirrors the Go reference implementation (lib/accounts-drive/go)
+ * exactly; the shared golden vectors (lib/accounts-drive/testdata/golden.json)
  * pin the two to byte-identical drives.
  *
  * No heap allocation anywhere: slot and header buffers are bounded stack

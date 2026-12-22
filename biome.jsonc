@@ -23,7 +23,7 @@
         ]
     },
     // 4-space indent and double quotes: the style the TypeScript already
-    // uses everywhere except accounts-drive/js, which this normalizes. The
+    // uses everywhere except lib/accounts-drive/js, which this normalizes. The
     // 100-column width is where the existing code sits — the prose comments
     // are hand-wrapped near 76, but signatures and viem calls run longer.
     "formatter": {

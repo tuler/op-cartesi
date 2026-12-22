@@ -71,8 +71,8 @@ The chain also builds blocks on a **real Cartesi Machine**: the JSON-RPC client 
 
 ```sh
 cartesi build
-OP_CARTESI_TEST_SNAPSHOT=./.cartesi/image \
-OP_CARTESI_TEST_LEDGER_SNAPSHOT=./.cartesi/image go test ./host/go/...
+OP_CARTESI_TEST_SNAPSHOT=$PWD/.cartesi/image \
+OP_CARTESI_TEST_LEDGER_SNAPSHOT=$PWD/.cartesi/image go test ./host/go/...
 ```
 
 The second variable turns on the deposit and token tests, which need a guest that means something by its inputs rather than merely consuming them — the routed guest of [`demo`](demo/README.md), which is what `cartesi build` builds.
@@ -159,7 +159,7 @@ go test ./host/go/... ./lib/accounts-drive/go/... ./lib/abi-drive/go/... ./integ
 
 # The TypeScript side is a bun workspace: the drive libraries
 # (lib/accounts-drive/js, lib/abi-drive/js), the EVM-compat wire vocabulary
-# (lib/evm-compat/js), the guest runtime (app), the devnet guest
+# (lib/evm-compat/js), the guest runtime (guest/ts), the devnet guest
 # application (demo), the devnet itself (devnet) and the client
 # scripts that drive it (scripts).
 bun install
