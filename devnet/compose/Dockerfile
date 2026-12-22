@@ -64,6 +64,13 @@ USER cartesi
 # tools: the deploy and configuration steps.
 FROM ${BUN_IMAGE} AS tools
 
+# bun's image has neither. forge will not open an RPC connection without root
+# certificates, even to a plain http L1, and soldeer clones one of the contracts'
+# dependencies with git.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates git \
+    && rm -rf /var/lib/apt/lists/*
+
 # op-deployer deploys by running forge, and only the exact version it was built
 # against: finding another on PATH, it downloads its own. Its image carries that
 # forge, so it is taken from there. Both are static binaries, so they travel.
