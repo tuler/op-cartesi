@@ -7,7 +7,7 @@
 // See contracts/ for the Foundry project; this only supplies the addresses the
 // devnet already knows and records what came back.
 
-import { existsSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type Address, encodeFunctionData, type Hex, parseAbi } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
@@ -46,9 +46,11 @@ export async function deployOutputs(): Promise<void> {
     }
 
     const contracts = join(paths.repo, "contracts");
-    if (!existsSync(join(contracts, "dependencies"))) {
-        await must(["forge", "soldeer", "install"], { cwd: contracts });
-    }
+    // Every time, not only when dependencies/ is missing: a checkout that has
+    // moved to a newer pin still holds the old version there, and the
+    // remappings name the new one. With the right versions in place this only
+    // checks them against soldeer.lock.
+    await must(["forge", "soldeer", "install"], { cwd: contracts });
 
     const { stdout } = await run(
         [

@@ -19,12 +19,12 @@ evm_version = "cancun"
 # install` reads this section.
 [dependencies]
 "@openzeppelin-contracts" = "5.2.0"
-cartesi-rollups-contracts = "3.0.0-alpha.6"
+cartesi-rollups-contracts = "3.0.0-beta.1"
 # A transitive dependency of the above, and the only one that is not a registry
 # package: CanonicalMachine takes its constants from the emulator's own Solidity
 # port. Declared here because soldeer does not resolve a dependency's
 # dependencies.
-cartesi-machine-solidity-step = { version = "0.13.0", git = "https://github.com/cartesi/machine-solidity-step.git", tag = "v0.13.0" }
+cartesi-machine-solidity-step = { version = "0.17.0", git = "https://github.com/cartesi/machine-solidity-step.git", tag = "v0.17.0" }
 forge-std = "1.9.6"
 
 [soldeer]

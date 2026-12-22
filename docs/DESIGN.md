@@ -631,8 +631,9 @@ nothing.
 
 *Checked against `cartesi/dave` at HEAD: `prt/contracts/src/`,
 `prt/client-rs/core/src/`, `cartesi-rollups/contracts/src/DaveConsensus.sol`,
-`cartesi-rollups/node/`. Note that Dave pins `cartesi-rollups-contracts` 2.2.0
-while this repo is on 3.0.0-alpha.6; an integration has to reconcile them.*
+`cartesi-rollups/node/`. That reading predates Dave
+3.0.0-beta.1, which pins `cartesi-rollups-contracts` 3.0.0-beta.1 and
+machine-emulator 0.23, the versions this repo is on.*
 
 ---
 

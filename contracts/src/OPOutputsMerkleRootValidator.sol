@@ -212,6 +212,18 @@ contract OPOutputsMerkleRootValidator is IOutputsMerkleRootValidator {
         return lastFinalizedMachineRoot;
     }
 
+    /// @inheritdoc IOutputsMerkleRootValidator
+    ///
+    /// @dev Always false, because the inputs it asks about are the ones in an
+    /// InputBox and this chain never reads one: its inputs are derived from OP
+    /// deposits and batches. A foreclosed `Application` asks before refunding a
+    /// deposit made through a Cartesi portal, and the machine cannot have
+    /// credited such a deposit, so letting the refund through is right. It says
+    /// nothing about `OptimismPortal` deposits, which no `Application` holds.
+    function wasInputFinalized(address, uint256, uint256) external pure override returns (bool) {
+        return false;
+    }
+
     /// @inheritdoc IERC165
     function supportsInterface(bytes4 interfaceId) external pure override returns (bool) {
         return interfaceId == type(IOutputsMerkleRootValidator).interfaceId
