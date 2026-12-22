@@ -4,7 +4,7 @@
 
 **TL;DR:** The OP Stack is the right donor. It has two clean, already-exploited seams: the **[Engine API](https://specs.optimism.io/protocol/overview.html#engine-api)** boundary between `op-node` and the execution engine (precedent: Monomer put a Cosmos SDK app behind it), and the **[DisputeGameFactory](https://specs.optimism.io/fault-proof/stage-one/dispute-game-interface.html#disputegamefactory-interface)** game-type registry on L1 (precedent: Cannon, Asterisc, OP Succinct, and Kailua all coexist as registered game types on the same contracts). Arbitrum Nitro has no equivalent seams — its STF *is* Geth+ArbOS compiled into the WAVM replay binary, so swapping the execution layer means forking the heart of Nitro. One new component does the whole job: an Engine API shim that speaks the Engine API to `op-node` and CMIO to the machine.
 
-**Where this stands.** Everything from §3 through §7 is built and running: the shim sequences and verifies, the chain persists and restarts, and both directions of the ether and ERC-20 bridges run on stock OP contracts. What is *not* solved is §8 — proving the computation, so that a proposal can be disputed. Proposals go into OP's permissioned game type and nobody can challenge them; that is the chain's one remaining trust assumption, and §8 explains exactly what closing it requires.
+**Where this stands.** Everything from §3 through §7 is built and running: the shim sequences and verifies, the chain persists and restarts, and both directions of the ether and ERC-20 bridges run on stock OP contracts. What is *not* solved is §8 — proving the computation, so that a proposal can be disputed. Proposals go into OP's super permissioned game (type 5), which is created already resolved for the proposer, so nobody can challenge them; that is the chain's one remaining trust assumption, and §8 explains exactly what closing it requires.
 
 **How to read this.** §1–§2 are the reuse argument: what the machine gives you, and why the OP Stack is the chassis. §3 is the shim. §4–§7 are the chain as it works today — commitments, bridging, persistence. §8 is the open problem. §9 is where the design can go next.
 
@@ -449,8 +449,9 @@ but nothing finalizes on a devnet L1 and the count is what makes progress there.
 
 ## 8. Settlement: the remaining problem
 
-Everything above runs under one assumption: proposals go into OP's permissioned
-game type and nobody can challenge them. Removing that assumption means being
+Everything above runs under one assumption: proposals go into OP's super
+permissioned game (type 5), which is created already resolved for the proposer,
+so nobody can challenge them. Removing that assumption means being
 able to *prove* what the machine did, and there are two tracks for it. Both
 share the same prerequisite, which is the real content of this section.
 
@@ -516,25 +517,25 @@ writing derivation. Two flavors:
 ### What Dave's claim actually is
 
 `prt/contracts/src/arbitration-config/ArbitrationConstants.sol` defines a
-three-level tournament: `log2step` `[44, 27, 0]`, `height` `[48, 17, 27]`. Each
-level's commitment is a Merkle tree over `cm_get_root_hash()` sampled every
-`2^log2step` cycles, and a level refines its parent's stride until the leaf is a
-single micro-instruction replayed on chain by `machine-solidity-step`. **The
+two-level tournament: `log2step` `[38, 0]`, `height` `[54, 38]`. Each level's
+commitment is a Merkle tree over the machine's root hash sampled every
+`2^log2step` micro-architecture steps. The root level covers the whole epoch,
+one leaf per `2^38` steps; the second level refines one of those leaves down to
+single steps, each of which `machine-solidity-step` can replay on chain. **The
 claim is a machine-state commitment, not an output root.**
 
-Producing those commitments is the off-chain "dance". `MachineCommitmentBuilder`
-(`prt/client-rs/core/src/machine/commitment_builder.rs`) takes a base cycle, a
-level and a stride, reconstructs the machine at that cycle
-(`MachineInstance::new_rollups_advanced_until`), steps it, and hashes at every
-stride boundary; the leaves are cached in SQLite because recomputing them per
-move is not affordable. `strategy/player.rs` then has to respond to opponents
-inside per-match clocks (`react_match`, `win_timeout_match`).
+Producing those commitments is the off-chain "dance", and it is the job of
+Dave's validator node, a single crate in `cartesi-rollups/node`. It computes the
+root level's leaves while it processes inputs. The second level depends on which
+leaf an opponent disputes, so it is built during the dispute, by replaying the
+machine from the nearest snapshot (`src/engine/`), and cached in SQLite because
+recomputing it per move is not affordable. `src/hero/` then has to answer
+opponents inside per-match clocks: join, advance the bisection, open the second
+level, prove the final step, or claim a timeout.
 
 That is a validator daemon with its own state, not a library op-cartesi links.
-Dave ships one for Cartesi Rollups —
-`cartesi-rollups/node/{blockchain-reader,epoch-manager,machine-runner,state-manager}`
-— and an OP-shaped chain would need the equivalent, wired to a different source
-of inputs and a different notion of epoch.
+An OP-shaped chain would need the equivalent, wired to a different source of
+inputs and a different notion of epoch.
 
 ### Three requirements this chain does not currently meet
 
@@ -548,28 +549,39 @@ built by Go code. No Solidity contract can re-derive that. This is the largest
 single item, and it is the thing that makes disputes cover *derivation*, not
 just execution.
 
-**2. The outputs Merkle root has to live inside the machine.**
-`DaveConsensus._validateOutputTree` proves that
-`keccak256(abi.encode(outputsMerkleRoot))` sits at
-`PMA_CMIO_TX_BUFFER_START` in the machine's memory tree, against the final
-machine state hash the tournament resolved; the node reads it back with
-`read_memory(TX_START, 32)`. This chain's outputs tree is maintained by the
-shim, in Go, and published through the header's `withdrawalsRoot`. A referee
-cannot dispute a value that is not in the state, so under Dave the *guest* has
-to maintain the tree and leave its root in the tx buffer. The header field can
-keep carrying it; what changes is who computes it and what commits to it.
+**2. The outputs Merkle root has to live inside the machine.** To settle an
+epoch, `DaveConsensus.stageTournamentResult` takes a `MachineValidityProof`
+against the final machine state hash the tournament resolved. It proves that the
+machine is parked at an accepted manual yield, and that the outputs Merkle root
+is the first 32 bytes of the CMIO tx buffer. A referee cannot dispute a value
+that is not in the state, so under Dave the *guest* has to maintain the tree and
+leave its root there.
+
+This one is mostly in place. A guest built with Cartesi's guest tools already
+does exactly that at each accepted yield, and `TestRealMachineOutputsRootAgrees` checks
+its root against the shim's. What is missing is that the chain relies on it: the
+root published through the header's `withdrawalsRoot` still comes from the shim's
+own tree, in Go, and a guest that reports no root is accepted. The header field
+can keep carrying it; what changes is who computes it and what commits to it.
 
 **3. Dave already defines the computation, and this chain's definition
-contradicts it.** `prt/client-rs/core/src/machine/constants.rs`:
-`LOG2_UARCH_SPAN_TO_BARCH = 20`, `LOG2_BARCH_SPAN_TO_INPUT = 48`,
-`LOG2_INPUT_SPAN_TO_EPOCH = 24`. Every input occupies a fixed `2^68` meta-cycle
-span indexed as `(input index, big-arch cycle, uarch cycle)`, and once the
-machine yields the state is a fixpoint — which is why `provideMerkleRootOfInput`
-returns zero past the end of the epoch rather than reverting. This chain's rule
-is `MaxCyclesPerInput` (default `10^9`, about `2^30`), with *exceeding the budget
-counted as a rejection*. Those are different state transition functions, and the
-divergence is not cosmetic: a bounded budget with a rejection branch is a
-different function from an unbounded span with a fixpoint.
+contradicts it.** The widths are the emulator's own rollup constants, which
+Dave's contracts and node both use: `2^20` uarch cycles per mcycle, `2^48`
+mcycles per input, `2^24` inputs per epoch. Every input occupies a fixed `2^68`
+meta-cycle span indexed as `(input index, big-arch cycle, uarch cycle)`, and once
+the machine yields the state is a fixpoint, which is why
+`provideMerkleRootOfInput` returns zero past the end of the epoch rather than
+reverting.
+
+The two agree on a rejected input: the state goes back to what it was before it.
+They disagree on an input that never reaches a verdict. This chain's budget is
+`MaxCyclesPerInput` (default `10^9`, about `2^30`), and an input that exceeds it,
+halts the machine or raises an exception is discarded like a rejection, so the
+next input runs normally. Under Dave the budget is `2^48`, and all three outcomes
+are terminal: the machine stays as it stopped, every later input is a no-op, and
+the epoch cannot be staged. Those are different state transition functions, and
+the divergence is not cosmetic: one bad transaction that this chain drops would
+end a chain settled by Dave.
 
 So the roadmap item is not "write down the rule we already implement". It is
 "decide whether to adopt Dave's meta-cycle model", and if so, change ours.
@@ -581,13 +593,15 @@ interface `OutputExecutor` calls today (§6). That opens a shape the obvious
 reading misses:
 
 - **Dave as the validator.** Point `OutputExecutor` at a `DaveConsensus` instead
-  of at `OPOutputsMerkleRootValidator`. OP's `DisputeGameFactory` stays
-  permissioned and governs only OP's own withdrawal path, while Cartesi outputs
-  settle under Dave. On the L1 side this is nearly a no-op — the interface is
-  already the one this repo calls.
+  of at `OPOutputsMerkleRootValidator`. OP's
+  `DisputeGameFactory` keeps its super permissioned game and governs only OP's
+  own withdrawal path, while Cartesi outputs settle under Dave. On the L1 side
+  this is a small change: the interface is already the one this repo calls, but
+  `DaveConsensus` also asks the application whether it `isForeclosed()`, which
+  Cartesi's `Application` answers and `OutputExecutor` does not.
 - **Dave as an `IDisputeGame`.** Everything above, plus an adapter reconciling
   tournament semantics with OP's game semantics (clock, bonds, `resolve`,
-  airgap) and Dave's L1-block-range epochs with OP's per-timestamp `l2SequenceNumber`,
+  airgap) and Dave's input-range epochs with OP's per-timestamp `l2SequenceNumber`,
   plus binding the resolved machine-state hash to the `stateRoot` inside
   op-node's output-root preimage.
 
@@ -629,11 +643,11 @@ in or out, input availability option 1 or 2 — and to get the RISC Zero
 cost-per-block number, which is information needed either way and commits to
 nothing.
 
-*Checked against `cartesi/dave` at HEAD: `prt/contracts/src/`,
-`prt/client-rs/core/src/`, `cartesi-rollups/contracts/src/DaveConsensus.sol`,
-`cartesi-rollups/node/`. That reading predates Dave
-3.0.0-beta.1, which pins `cartesi-rollups-contracts` 3.0.0-beta.1 and
-machine-emulator 0.23, the versions this repo is on.*
+*Checked in December 2026 against `cartesi/dave` 3.0.0-beta.1 and its `main`:
+`prt/contracts/src/`, `cartesi-rollups/contracts/src/DaveConsensus.sol`,
+`cartesi-rollups/node/`, `docs/computation-hash.md`. That release pins
+`cartesi-rollups-contracts` 3.0.0-beta.1 and machine-emulator 0.23, the versions
+this repo is on.*
 
 ---
 
