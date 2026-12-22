@@ -28,7 +28,7 @@ forge test
 `soldeer.remappings_generate` is off, so the import paths are a file you can
 read rather than something regenerated behind you.
 
-Cartesi Rollups is pinned to **3.0.0-alpha.6**. Two things follow from that:
+Cartesi Rollups is pinned to **3.0.0-beta.1**. Two things follow from that:
 
 - `cartesi-machine-solidity-step` is declared here as well, from git. It is a
   transitive dependency — `CanonicalMachine` takes its constants from the
@@ -49,7 +49,10 @@ The verification itself is unchanged between 2.2 and 3.0: same
 implements is `getLastFinalizedMachineMerkleRoot` on
 `IOutputsMerkleRootValidator`, which costs nothing to answer here — OP's output
 root commits to the machine root in the same preimage as the outputs root,
-because on this chain the L2 state root *is* the machine root.
+because on this chain the L2 state root *is* the machine root. It also adds
+`wasInputFinalized`, which a foreclosed `Application` asks before refunding a
+deposit made through a Cartesi portal. The answer here is always no: this chain
+never reads an InputBox, so the machine cannot have credited such a deposit.
 
 ## What is here
 

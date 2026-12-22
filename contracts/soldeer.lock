@@ -7,16 +7,16 @@ integrity = "4cb7f3777f67fdf4b7d0e2f94d2f93f198b2e5dce718b7062ac7c2c83e1183bd"
 
 [[dependencies]]
 name = "cartesi-machine-solidity-step"
-version = "0.13.0"
+version = "0.17.0"
 git = "https://github.com/cartesi/machine-solidity-step.git"
-rev = "97fbc294dc5f816f0349fc1291456c9a06091669"
+rev = "78ebccd8821a4d3d6107c1db2a9cfaa6387d0443"
 
 [[dependencies]]
 name = "cartesi-rollups-contracts"
-version = "3.0.0-alpha.6"
-url = "https://soldeer-revisions.s3.amazonaws.com/cartesi-rollups-contracts/3_0_0-alpha_6_21-05-2026_12:17:44_rollups-contracts.zip"
-checksum = "cdfd86f90895ba37e188103e8fb62d6ca8e45a53846ebc63cb7b7af66f18d034"
-integrity = "664e731ff29c1f9c27d32391cbe45529ab812a71eed188cb235a1f37f84ee012"
+version = "3.0.0-beta.1"
+url = "https://soldeer-revisions.s3.amazonaws.com/cartesi-rollups-contracts/3_0_0-beta_1_26-11-2026_11:23:24_rollups-contracts.zip"
+checksum = "b4fbb75533423c2106931b20db46b29e7c2f36e7d95200627810c55c33e1b48e"
+integrity = "ab9416747f081df3be6a25c94a5ae6bec7efd2ceeae719611880c5b34777fb8c"
 
 [[dependencies]]
 name = "forge-std"
